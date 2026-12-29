@@ -11,7 +11,7 @@ import { Link } from 'react-router-dom'
 import { Maximize, Package, ScanBarcode } from 'lucide-react'
 import { toast } from 'sonner'
 import { useData, useSave } from '@/hooks/useData'
-import { useUser, useSession } from '@/stores/session'
+import { registerSite, useUser, useSession } from '@/stores/session'
 import { can } from '@/constants/access'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -30,18 +30,12 @@ export default function Terminal(props: Props) {
   const location = useSession((s) => s.location),
     d = useData()
   const user = useUser()
-  const key = 'register-site:' + user.id
-  const [initial] = useState(
-    () => sessionStorage.getItem(key) || d.settings[0]?.initialBranch || d.branches[0]?.id || '',
-  )
-  const site = location || initial
+  const site =
+    location || registerSite(user.id) || d.settings[0]?.initialBranch || d.branches[0]?.id || ''
   const valid = !!sellingSite(d, site)
   useEffect(() => {
-    if (valid) {
-      sessionStorage.setItem(key, site)
-      if (!location) useSession.getState().setLocation(site)
-    }
-  }, [key, site, valid, location])
+    if (valid && !location) useSession.getState().setLocation(site)
+  }, [site, valid, location])
   if (!can(user, 'write:billing')) return <p>Billing permission is required to create a sale.</p>
   if (!props.invoice && !can(user, 'write:pos'))
     return <p>POS write permission is required to operate a register.</p>
@@ -60,7 +54,7 @@ function Register({ site, invoice, exit }: Props & { site: string }) {
   const { ready, key: cartKey, cart, set, held, resume, clear } = controller
   const [feedback, announce] = useState('')
   const [term, search] = useState(''),
-    [category, filter] = useState('All'),
+    [category, filter] = useState(''),
     [panel, show] = useState(''),
     [method, pay] = useState(business?.payment || 'Cash'),
     [cash, portion] = useState(''),
@@ -72,25 +66,35 @@ function Register({ site, invoice, exit }: Props & { site: string }) {
   const [limit, showMore] = useState(48)
   const counts = useMemo(() => stockByProduct(d.stock, site), [d.stock, site])
   const available = (id: string) => counts.get(id) || 0
+  const categories = useMemo(
+    () => new Map(d.categories.filter((c) => c.kind === 'Category').map((c) => [c.id, c.name])),
+    [d.categories],
+  )
+  const activeCategory = categories.has(category) ? category : ''
   const products = useMemo(
     () =>
       d.products.filter(
         (r) =>
           r.status !== 'Archived' &&
-          (category === 'All' || d.categories.find((c) => c.id === r.category)?.name === category) &&
+          (!activeCategory || r.category === activeCategory) &&
           [r.name, r.variant, r.sku, r.barcode, r.otherCodes]
             .join(' ')
             .toLowerCase()
             .includes(term.toLowerCase()),
       ),
-    [category, d.products, d.categories, term],
+    [activeCategory, d.products, term],
   )
 
-  function update(id: string, qty: number, override?: number) {
+  function update(id: string, qty: number, override?: number | null) {
     const current = controller.current()
     const other = current.items.filter((l) => l.product !== id),
       existing = current.items.find((l) => l.product === id)
-    const item: Item = { ...existing, product: id, override: override ?? existing?.override, qty }
+    const item: Item = {
+      ...existing,
+      product: id,
+      qty,
+      override: override === null ? undefined : (override ?? existing?.override),
+    }
     if (
       qty > available(id) &&
       !['Quotation', 'Proforma invoice', 'Credit note', 'Debit note'].includes(cart.kind)
@@ -270,8 +274,9 @@ function Register({ site, invoice, exit }: Props & { site: string }) {
             {feedback || 'Scan a full barcode or choose a matching tile.'}
           </small>
           <Tabs
-            values={['All', ...d.categories.filter((r) => r.kind === 'Category').map((r) => r.name)]}
-            value={category}
+            values={['', ...categories.keys()]}
+            label={(id) => categories.get(id) ?? 'All'}
+            value={activeCategory}
             set={(v) => {
               showMore(48)
               filter(v)

@@ -25,7 +25,9 @@ export function Workspace({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') return
     const channel = new BroadcastChannel('inventory-revisions')
-    channel.onmessage = () => {
+    channel.onmessage = ({ data }) => {
+      const current = client.getQueryData<Data>(key(user.id))
+      if (current && typeof data === 'number' && data <= current.revision) return
       if (navigator.onLine) void client.invalidateQueries({ queryKey: key(user.id) })
     }
     return () => channel.close()
@@ -38,8 +40,12 @@ export function Workspace({ children }: { children: ReactNode }) {
       const data = workspace(result.data, client.getQueryData<Data>(key(user.id))?.revision)
       if (signal.aborted) throw Error('Session changed.')
       await cache(data)
-      return data
+      // Another save or sale acknowledgment can finish during the IndexedDB write.
+      const latest = client.getQueryData<Data>(key(user.id))
+      return latest && latest.revision > data.revision ? latest : data
     },
+    refetchOnWindowFocus: () => (navigator.onLine ? 'always' : false),
+    refetchOnReconnect: 'always',
     staleTime: 30000,
     gcTime: Infinity,
   })
@@ -84,7 +90,7 @@ export function useSave() {
       client.setQueryData<Data>(key(user.id), (prev) =>
         prev && prev.revision > data.revision ? prev : data,
       )
-      announceRevision()
+      announceRevision(data.revision)
       toast.success(action)
       return true
     } catch (e) {

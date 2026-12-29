@@ -46,9 +46,11 @@ type Props = {
   fields: Field[]
   cols: Col[]
   rows?: Row[]
+  revealSaved?: boolean
   details?: (r: Row) => ReactNode
   actions?: (r: Row) => ReactNode
   top?: ReactNode
+  editValues?: (r: Row) => Row
   prepare?: (r: Row) => Row
   extra?: ReactNode
 }
@@ -59,8 +61,10 @@ export function Directory({
   fields,
   cols,
   rows,
+  revealSaved,
   actions,
   details,
+  editValues,
   prepare,
   extra,
   top,
@@ -68,8 +72,9 @@ export function Directory({
   const d = useData(),
     save = useSave(),
     user = useUser(),
-    [params] = useSearchParams()
+    [params, setParams] = useSearchParams()
   const [edit, set] = useState<Row | null | undefined>(),
+    [lastSave, reveal] = useState<{ id: string; revision: number }>(),
     [id, view] = useState('')
   const selected = d[resource].find((r) => r.id === id)
   const write = can(user, ('write:' + owners[resource]) as Permission)
@@ -88,10 +93,11 @@ export function Directory({
       </Title>
       {top}
       <Table
-        key={params.get('q')}
+        key={resource + ':' + (params.get('q') || '')}
         initial={params.get('q') || ''}
         title={title}
         rows={rows ?? d[resource]}
+        reveal={lastSave && d.revision > lastSave.revision ? lastSave : undefined}
         cols={cols}
         actions={(r) => (
           <>
@@ -117,9 +123,36 @@ export function Directory({
         <Editor
           title={(edit ? 'Edit ' : 'Add ') + singular}
           fields={fields}
-          initial={edit ?? undefined}
+          initial={edit && editValues ? editValues(edit) : (edit ?? undefined)}
           onClose={() => set(undefined)}
-          submit={(r) => save(title + ' updated', change(resource, prepare ? prepare(r) : r))}
+          submit={async (r) => {
+            if (edit) {
+              const current = d[resource].find((x) => x.id === edit.id)
+              if (
+                !current ||
+                Object.keys(current).length !== Object.keys(edit).length ||
+                Object.keys(edit).some((k) => edit[k] !== current[k])
+              )
+                throw Error(
+                  'This record changed while you were editing. Reopen it to review the latest values.',
+                )
+            }
+            const next = prepare ? prepare(r) : r
+            const saved = await save(title + ' updated', change(resource, next))
+            if (saved && revealSaved) reveal({ id: next.id, revision: d.revision })
+            if (
+              saved &&
+              resource === 'products' &&
+              edit &&
+              params.get('q') === edit.sku &&
+              next.sku !== edit.sku
+            ) {
+              const query = new URLSearchParams(params)
+              query.set('q', next.sku)
+              setParams(query, { replace: true })
+            }
+            return saved
+          }}
         />
       )}
       {selected && (

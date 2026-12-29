@@ -28,10 +28,12 @@ export function Tabs({
   values,
   value,
   set,
+  label,
 }: {
   values: string[]
   value: string
   set: (s: string) => void
+  label?: (value: string) => string
 }) {
   return (
     <div className="tabs" role="group" aria-label="View">
@@ -42,7 +44,7 @@ export function Tabs({
           aria-pressed={value === t}
           onClick={() => set(t)}
         >
-          {t}
+          {label ? label(t) : t}
         </button>
       ))}
     </div>

@@ -11,6 +11,11 @@ export type Field = {
   label: string
   type?: 'money' | 'email' | 'date' | 'time' | 'number' | 'image' | 'tel' | 'url' | 'gstin'
   options?: string[] | Row[]
+  requiredWhen?: { key: string; value: string }
+  emptyLabel?: string
+  onSelect?: (value: string, set: (key: string, value: string) => void) => void
+  excludeSelf?: boolean
+  allowedOptions?: (editingId?: string) => ReadonlySet<string>
   optional?: boolean
   initial?: string
   min?: number
@@ -58,13 +63,18 @@ export function Editor({ title, fields, initial, onClose, submit, embedded }: Pr
     formState: { isSubmitting },
   } = useForm<Record<string, string>>({ defaultValues: defaults })
   const [error, set] = useState('')
+  const formFields = fields.map((f) => ({
+    ...f,
+    optional: f.requiredWhen ? watch(f.requiredWhen.key) !== f.requiredWhen.value : f.optional,
+    allowed: f.allowedOptions?.(initial?.id),
+  }))
   const form = (
     <form
       className="stack"
       onSubmit={handleSubmit(async (values) => {
         try {
           const data: Record<string, string> = {}
-          for (const f of fields) {
+          for (const f of formFields) {
             const v = String(values[f.key] ?? '').trim()
             if (!v && !f.optional) throw Error(f.label + ' is required.')
             data[f.key] = v && f.type === 'money' ? String(paise(v)) : v
@@ -77,18 +87,23 @@ export function Editor({ title, fields, initial, onClose, submit, embedded }: Pr
       })}
     >
       <div className="fields">
-        {fields.map((f) => (
+        {formFields.map((f) => (
           <label key={f.key}>
             {f.label}
             {f.optional ? ' (optional)' : ''}
             {f.options ? (
-              <select required={!f.optional} {...register(f.key)}>
-                <option value="">Select…</option>
+              <select
+                required={!f.optional}
+                {...register(f.key, {
+                  onChange: (event) => f.onSelect?.(event.target.value, setValue),
+                })}
+              >
+                <option value="">{f.emptyLabel ?? 'Select…'}</option>
                 {f.options.map((opt) =>
                   typeof opt === 'string' ? (
                     <option key={opt}>{opt}</option>
-                  ) : (
-                    <option key={opt.id} value={opt.id}>
+                  ) : f.excludeSelf && opt.id === initial?.id ? null : (
+                    <option key={opt.id} value={opt.id} disabled={f.allowed && !f.allowed.has(opt.id)}>
                       {opt.name}
                     </option>
                   ),

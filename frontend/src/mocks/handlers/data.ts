@@ -1,4 +1,5 @@
 import { catalogEntry } from '@/features/products/catalog'
+import { eligibleParents } from '@/features/categories/hierarchy'
 import { schemas } from '@/types/models'
 import { checkoutConflict } from './checkout'
 import { matches } from '@/offline/sync/dispatch'
@@ -64,10 +65,8 @@ export function visible(d: Data, u: User) {
       ),
     )
   if (can(u, 'me')) view.settings = []
-  if (!can(u, 'products')) {
-    view.stock = []
-    view.categories = []
-  }
+  if (!can(u, 'products')) view.stock = []
+  if (!can(u, 'products') && !can(u, 'categories')) view.categories = []
   return view
 }
 export function commit(d: Data, u: User, batch: Batch) {
@@ -144,6 +143,13 @@ function applyBatch(d: Data, u: User, batch: Batch) {
       !row.name?.trim()
     )
       return fail('Name required.')
+    if (
+      r === 'categories' &&
+      !remove &&
+      row.parent &&
+      !eligibleParents(d.categories, row.id).has(row.parent)
+    )
+      return fail('Choose a valid parent outside this category’s own branch.')
     if (r === 'products' && !remove && row.status !== 'Archived') {
       try {
         Object.assign(row, catalogEntry(d.products, row))
@@ -159,8 +165,17 @@ function applyBatch(d: Data, u: User, batch: Batch) {
       !schemas[r as keyof typeof schemas].safeParse(row).success
     )
       return fail('Invalid ' + r + ' record.')
-    d[r] = d[r].filter((x) => x.id !== row.id)
-    if (!remove) d[r].unshift(row)
+    // A rename must not change the default selling branch or move an edited item off its page.
+    if (
+      !remove &&
+      ['branches', 'warehouses', 'categories', 'products'].includes(r) &&
+      d[r].some((x) => x.id === row.id)
+    ) {
+      d[r] = d[r].map((x) => (x.id === row.id ? row : x))
+    } else {
+      d[r] = d[r].filter((x) => x.id !== row.id)
+      if (!remove) d[r].unshift(row)
+    }
   }
   d.revision++
   d.audit.unshift(

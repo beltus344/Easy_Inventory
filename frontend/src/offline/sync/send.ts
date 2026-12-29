@@ -57,7 +57,7 @@ export async function flush(
       await cacheCatalog(ack.workspace)
       if (await complete(item, mock ? 'Mock acknowledgment' : 'Server acknowledgment')) {
         if (active()) apply(ack.workspace)
-        announceRevision()
+        announceRevision(ack.workspace.revision)
       }
     } catch (e) {
       await complete(item, message(e), failureStatus(e))

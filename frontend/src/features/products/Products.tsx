@@ -87,7 +87,7 @@ export default function Products() {
         ['sku', 'SKU'],
         ['barcode', 'Barcode'],
         amount('price', 'Selling price'),
-        ['qty', 'In stock'],
+        ['qty', location ? 'In stock' : 'In stock (all locations)'],
         ['gst', 'GST %'],
         ['expiry', 'Expiry'],
       ]}

@@ -31,9 +31,9 @@ export function workspace(input: unknown, previous = -1): Data {
   validateRecords(data)
   return data
 }
-export function announceRevision() {
+export function announceRevision(revision: number) {
   if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return
   const channel = new BroadcastChannel('inventory-revisions')
-  channel.postMessage('refresh')
+  channel.postMessage(revision)
   channel.close()
 }

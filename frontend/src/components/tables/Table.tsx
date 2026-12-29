@@ -56,6 +56,7 @@ export function Table({
   extra,
   size = 10,
   initial = '',
+  reveal,
   compact = false,
 }: {
   title: string
@@ -65,6 +66,7 @@ export function Table({
   extra?: ReactNode
   size?: number
   initial?: string
+  reveal?: { id: string }
   compact?: boolean
 }) {
   const [q, search] = useState(initial),
@@ -72,7 +74,9 @@ export function Table({
     [desc, reverse] = useState(false),
     [page, go] = useState(0),
     [filter, set] = useState(''),
-    [value, select] = useState('')
+    [selected, select] = useState('')
+  const options = filter ? new Set(rows.map((r) => r[filter]).filter(Boolean)) : new Set<string>()
+  const value = options.has(selected) ? selected : ''
   const filtered = sorted(
     rows.filter(
       (r) =>
@@ -89,6 +93,19 @@ export function Table({
   )
   const end = Math.max(0, Math.ceil(filtered.length / size) - 1),
     at = Math.min(end, page)
+  // Reveal each save once so later searches and page changes remain under the user's control.
+  const [revealed, markRevealed] = useState<{ id: string }>()
+  if (reveal && reveal !== revealed) {
+    markRevealed(reveal)
+    let index = filtered.findIndex((r) => r.id === reveal.id)
+    if (index < 0) {
+      search('')
+      set('')
+      select('')
+      index = sorted(rows, sort, desc).findIndex((r) => r.id === reveal.id)
+    }
+    if (index >= 0) go(Math.floor(index / size))
+  }
   function exportRows() {
     download(
       title + '.csv',
@@ -148,7 +165,7 @@ export function Table({
                 }}
               >
                 <option value="">All values</option>
-                {[...new Set(rows.map((r) => r[filter]).filter(Boolean))].map((v) => (
+                {[...options].map((v) => (
                   <option key={v}>{v}</option>
                 ))}
               </select>

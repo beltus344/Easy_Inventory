@@ -13,6 +13,11 @@ export default function Branches({ warehouse = false }: { warehouse?: boolean })
       title={warehouse ? 'Warehouses' : 'Branches'}
       singular={warehouse ? 'warehouse' : 'branch'}
       resource={warehouse ? 'warehouses' : 'branches'}
+      editValues={(r) =>
+        warehouse && !r.state
+          ? { ...r, state: d.branches.find((b) => b.id === r.branch)?.state || '' }
+          : r
+      }
       fields={[
         nameField,
         ...(warehouse ? [pick('branch', 'Branch', d.branches)] : []),

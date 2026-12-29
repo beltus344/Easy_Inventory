@@ -56,6 +56,25 @@ it('restricts employee, owner setup, audit, ledger and attendance data', () => {
     if (i === 7) expect(v.attendance[0].employee).toBe(u.id)
   }
 })
+it('returns saved categories to category writers without exposing products or stock', async () => {
+  const d = seed()
+  const permissions: Permission[] = ['categories', 'write:categories']
+  const editor = { ...accounts[5], permissions }
+  const item = record({ name: 'Bakery', kind: 'Category' })
+  for (const name of ['Bakery', 'Bread']) {
+    const response = commit(d, editor, {
+      revision: d.revision,
+      action: 'Save category',
+      changes: [change('categories', { ...item, name })],
+    })
+    expect(response.ok).toBe(true)
+    const view = await response.json()
+    expect(view.categories).toContainEqual({ ...item, name })
+    expect(view.products).toEqual([])
+    expect(view.stock).toEqual([])
+  }
+  expect(visible(d, { ...editor, permissions: [] }).categories).toEqual([])
+})
 it('denies standalone stock edits for cashiers and accountants, and preserves an entire failed batch', () => {
   const d = seed()
   for (const u of [accounts[4], accounts[6]])

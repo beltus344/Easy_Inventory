@@ -19,7 +19,7 @@ interface Props {
   payable: boolean
   show: (v: string) => void
   checkout: () => void
-  update: (id: string, qty: number, override?: number) => boolean | undefined
+  update: (id: string, qty: number, override?: number | null) => boolean | undefined
 }
 export function Basket({
   controller,
@@ -81,6 +81,8 @@ export function Basket({
       {!cart.items.length && <p className="text-center py-8">Scan a barcode or select a product</p>}
       {cart.items.map((item) => {
         const p = d.products.find((r) => r.id === item.product)
+        const catalog = p ? priceFor(p, customer) : 0
+        const unitPrice = item.override ?? catalog
         return (
           <div key={item.product} className="stack cart-line">
             <div className="row between">
@@ -92,24 +94,29 @@ export function Basket({
             <div className="row between">
               {p && can(user, 'override') ? (
                 <input
-                  key={cart.customer + String(item.override)}
+                  key={cart.customer + ':' + unitPrice}
                   aria-label="Unit price"
                   type="number"
                   min={0}
                   step={0.01}
-                  defaultValue={(item.override ?? priceFor(p, customer)) / 100}
+                  defaultValue={unitPrice / 100}
                   onBlur={(e) => {
                     try {
                       if (!e.target.validity.valid) throw Error('Invalid price.')
-                      update(item.product, item.qty, paise(e.target.value))
+                      const entered = paise(e.target.value)
+                      if (
+                        entered !== unitPrice &&
+                        !update(item.product, item.qty, entered === catalog ? null : entered)
+                      )
+                        e.target.value = String(unitPrice / 100)
                     } catch (err) {
-                      e.target.value = String((item.override ?? priceFor(p, customer)) / 100)
+                      e.target.value = String(unitPrice / 100)
                       toast.error(message(err))
                     }
                   }}
                 />
               ) : (
-                p && money(priceFor(p, customer))
+                p && money(unitPrice)
               )}
               <div className="row">
                 <Button
@@ -132,6 +139,11 @@ export function Basket({
               </div>
             </div>
             <div className="row wrap">
+              {p && item.override !== undefined && can(user, 'override') && (
+                <button className="link" onClick={() => update(item.product, item.qty, null)}>
+                  Use catalog price {money(catalog)}
+                </button>
+              )}
               {can(user, 'override') && (
                 <label>
                   Line discount %
