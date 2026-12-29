@@ -1,0 +1,55 @@
+# Backend handoff
+
+**Proposal only.** The existing frontend remains independently runnable. There is no backend package, Python environment, Django project, database migration, broker, worker or device service in the repository. Review [frontend acceptance](FRONTEND_ACCEPTANCE.md) before integration planning.
+
+## Recommended future structure
+
+Use one Python codebase and Django project, split into domain applications. Django REST Framework provides the HTTP boundary. The web process and Celery workers use the same domain services and release version.
+
+```text
+backend/                        proposed sibling of frontend/
+├── manage.py
+├── pyproject.toml
+├── config/
+│   ├── settings/                base, development, test, production
+│   ├── urls.py
+│   ├── asgi.py
+│   ├── wsgi.py
+│   └── celery.py
+├── apps/
+│   ├── identity/                users, sessions, permissions
+│   ├── locations/               branches, warehouses, terminals
+│   ├── catalog/                 products, variants, pricing
+│   ├── inventory/               balances, movements, transfers
+│   ├── partners/                customers and suppliers
+│   ├── purchasing/              orders, receipts, supplier returns
+│   ├── pos/                     register, shifts, checkout coordination
+│   ├── billing/                 invoices, immutable snapshots, returns
+│   ├── payments/                tenders, collections, refunds
+│   ├── taxation/                GST calculations and rules
+│   ├── accounting/              journals and periods
+│   ├── workforce/               employees, attendance, device mapping
+│   ├── sync/                    replay, idempotency and reconciliation
+│   ├── reporting/               scoped projections and exports
+│   ├── audit/                   protected change history
+│   └── notifications/           delivery and read status
+├── common/                      narrow shared infrastructure
+└── tests/                       cross-domain and API contract tests
+```
+
+Each app can own its models, migrations, validation, application services, read queries, API serializers and views, tests and any necessary tasks. Keep business rules with the owning domain. Avoid repeating transactions in serializers, signals and workers. Calls across domains use in-process service interfaces. The modules share a PostgreSQL transaction when a single operation affects several records.
+
+## Service responsibilities
+
+- **Django and DRF** authenticate users, enforce object and location scope and expose versioned requests. The server recalculates financial and stock effects.
+- **PostgreSQL** stores durable records, idempotency outcomes and audit references. Define constraints, locking and restoration tests with each domain.
+- **Redis** can provide a private Celery broker and a bounded cache. Cache invalidation or eviction must leave financial truth intact.
+- **Celery** handles work such as report generation and notifications after commit. Include retry limits, duplicate handling, failure reporting and safe replay.
+- **Local devices** stay behind a separate [terminal bridge](../architecture/HARDWARE_BRIDGE.md). The server owns authorization and records business outcomes independently of hardware status.
+
+## First integration milestone after approval
+
+1. Confirm server-managed identity, scoped permissions, API versioning, drawer policy, numbering and recovery decisions. Review [contract migration](../api/README.md) and [data ownership](../database/README.md).
+2. Prove anonymous and authenticated sessions, revocation, cross-branch denials and a read-only product list before financial writes.
+3. Exercise one shift, checkout, collection, full reversal and replay through server-owned transactions. Compare receipt facts and stock, drawer and journal totals after failures and retries.
+4. Validate backup restoration and client upgrades with pending sales. Use [deployment planning](../architecture/DEPLOYMENT.md) when staging is authorized. Live access depends on financial verification, device testing and release acceptance.
