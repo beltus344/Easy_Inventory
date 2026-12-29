@@ -1,0 +1,38 @@
+import { z } from 'zod'
+import { roles, modules, type User } from '@/constants/access'
+import { resources, type Data } from '@/types/domain'
+
+const permission = z.union([
+  z.enum(modules),
+  z.literal('override'),
+  z.templateLiteral(['write:', z.enum(modules)]),
+])
+const user = z.object({
+  id: z.string().min(1),
+  email: z.email(),
+  role: z.enum(roles),
+  name: z.string().min(1),
+  permissions: z.array(permission).optional(),
+})
+const row = z
+  .object({ id: z.string().min(1), name: z.string(), date: z.iso.date() })
+  .catchall(z.string())
+const arrays = z.record(z.enum(resources), z.array(row))
+export function sessionUser(input: unknown): User {
+  const parsed = user.safeParse(input)
+  if (!parsed.success) throw Error('Invalid session response. Sign in again.')
+  return parsed.data
+}
+export function workspace(input: unknown, previous = -1): Data {
+  const { revision, ...collections } = z.object({ revision: z.int().nonnegative() }).loose().parse(input)
+  if (revision < previous) throw Error('Older workspace received. Refresh before editing.')
+  const parsed = arrays.safeParse(collections)
+  if (!parsed.success) throw Error('Invalid workspace response. No changes applied.')
+  return { ...parsed.data, revision }
+}
+export function announceRevision() {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return
+  const channel = new BroadcastChannel('inventory-revisions')
+  channel.postMessage('refresh')
+  channel.close()
+}

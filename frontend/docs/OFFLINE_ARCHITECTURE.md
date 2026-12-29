@@ -1,0 +1,15 @@
+# Offline architecture
+
+An installation is the configured business installation ID, falling back to this single-business workspace's settings ID. A browser profile on one origin has one terminal UUID. A transaction has an immutable UUID, owner ID, stock site, parent branch, optional warehouse, terminal, installation, timestamp, lifecycle state and shift ID. A shift-free invoice explicitly records no drawer. Location selection in the register pins the selling site. Carts remain per operator, site and document mode.
+
+The personal count and retry query use the same ownership filter. The terminal count includes other operators. Their pending lines reserve stock without exposing their customer, payment or receipt through the query projection. Unrelated shift openings and stock changes remain possible. Closing the affected shift, settling or reversing the pending document and changing its stock must wait. Messages identify the appropriate recovery action. Sign out preserves queue ownership. Administrators can coordinate recovery. Only the originating operator may dispatch a transaction. No owner transfer is provided.
+
+This is client-side workflow isolation. The current browser hosts one business. A future multi-business deployment needs server-issued identifiers, separate storage namespaces and server-side authorization. Never use the local UUID as a credential.
+
+## Database migration and dispatch
+
+EasyInventoryDB v2 keeps every v1 store and primary key. New queue indexes cover ownership, shift and lease expiry. Logs gain operator/date ordering. Upgrade retains sales, carts, IDs and retry details. Missing ownership is derived from the existing workspace ID and current browser terminal. The original stock location remains authoritative. Parent branch and warehouse are resolved when the catalog next loads. No upgrade deletes records. A corrupt migration aborts and requires inspection.
+
+An atomic IndexedDB transaction leases a row for 45 seconds, longer than the ten-second Axios timeout. No Web Locks or BroadcastChannel support is required. Each writer checks its lease again before logging or completing. An interrupted lease becomes claimable after expiry. Concurrent requests after a long suspension remain possible, so the backend must enforce idempotency. The original UUID and body survive retries. Acknowledgment requires the same installation, UUID, sale content and original payments in the workspace. The mock rejects changed rows with equal amounts. Completion writes a durable acknowledgment log and removes the queued row together. The local sale archive stays separate. Success is labeled mock or server according to runtime.
+
+Pending becomes synchronizing, acknowledged, retryable failure, conflict (409) or manual review (permanent 4xx including expired credentials). Automatic retry delays start at four seconds and cap at five minutes, checked every 12 seconds while signed in. Manual mode requires an owner retry. A settings administrator can release an expired lease to review without sending an order as another user. No destructive queue reset exists.

@@ -1,0 +1,5 @@
+# Stock and valuation
+
+The current quantity at each location times the current product purchase cost in integer paise is the single valuation rule. No FIFO, weighted average or historical recosting is assumed. Changing cost changes this current estimate. A warehouse and its parent branch are separate stocking sites identified by ID. Transfers conserve total units and value. Low and empty counts use active site/SKU pairs. Product count counts distinct active SKUs.
+
+Normal archival requires zero units at every location. Moving stock between managed sites alone cannot zero the global balance. Complete legitimate sales, transfers out or authorized adjustments before archival. There is no automatic write-off. Previously archived products with balances, including later returns, retain their valuation with an archived label and can be restored for normal handling. Stock history resolves the complete product directory. The register excludes archived products. Revalidate against authoritative stock and reservations in Django.
