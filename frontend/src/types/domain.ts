@@ -29,7 +29,7 @@ export type Data = Record<Resource, Row[]> & { revision: number }
 export type Change = { resource: Resource; row: Row; remove?: boolean }
 export type Batch = { changes: Change[]; revision: number; action: string }
 export function record(values: Record<string, string> = {}, id = crypto.randomUUID() as string): Row {
-  return { id, date: today(), name: '', ...values }
+  return { id, date: values.date ?? today(), name: '', ...values }
 }
 export const change = (resource: Resource, row: Row, remove = false): Change => ({
   resource,
@@ -42,7 +42,14 @@ export function blank(): Data {
     { revision: 0 },
   )
 }
-export const total = (rows: Row[], key = 'amount') => rows.reduce((s, r) => s + Number(r[key] || 0), 0)
+function sumField(current: number, entry: string, key: string) {
+  const result = current + Number(entry || 0)
+  if ((key === 'amount' || key === 'qty') && !Number.isSafeInteger(result))
+    throw Error('Total exceeds the supported integer range.')
+  return result
+}
+export const total = (rows: Row[], key = 'amount') =>
+  rows.reduce((sum, r) => sumField(sum, r[key], key), 0)
 export const named = (rows: Row[], id: string) => rows.find((x) => x.id === id)?.name || '—'
 export const scoped = (rows: Row[], location: string) =>
   rows.filter((r) => !location || r.location === location)
@@ -61,5 +68,17 @@ export function paid(d: Data, r: Row) {
   return total(d.payments.filter((p) => p.document === r.id))
 }
 export function outstanding(d: Data, r: Row) {
+  if (r.supplier) {
+    if (r.original) {
+      const invoice = d.purchases.find((p) => p.id === r.original)
+      if (invoice) return -paid(d, invoice) - paid(d, r)
+    } else if (d.purchases.some((p) => p.original === r.id)) return 0
+  }
   return Number(r.amount) - paid(d, r)
 }
+export function sumsBy(rows: Row[], key: string, field = 'amount') {
+  const result = new Map<string, number>()
+  for (const r of rows) result.set(r[key], sumField(result.get(r[key]) || 0, r[field], field))
+  return result
+}
+export const stockByProduct = (rows: Row[], site: string) => sumsBy(scoped(rows, site), 'product', 'qty')

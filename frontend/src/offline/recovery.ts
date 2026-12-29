@@ -10,6 +10,7 @@ import { project } from './repositories/sales'
 import { matches } from './sync/dispatch'
 import type { QueueItem } from './types'
 
+import { taxFor } from '@/features/taxation/precision'
 const text = z.string(),
   uuid = z.uuid(),
   money = text.regex(/^-?\d+$/).refine((v) => Number.isSafeInteger(+v))
@@ -52,6 +53,8 @@ const line = z.strictObject({
   amount: z.int().nonnegative(),
   discount: z.int().nonnegative().optional(),
   sku: text.optional(),
+  unit: text.optional(),
+  lineDiscount: text.optional(),
 })
 const envelope = z.strictObject({
   version: z.literal(1),
@@ -143,7 +146,7 @@ export function validateRecovery(value: unknown, d: Data, operator: string): Que
     const invalidLine = lines.some((l) => {
       const gross = l.qty * l.price
       const net = gross - (l.discount ?? 0)
-      const tax = Math.round((net * l.gst) / (inclusive ? 100 + l.gst : 100))
+      const tax = taxFor(net, l.gst, inclusive)
       return (
         !Number.isSafeInteger(gross) ||
         (l.override !== undefined && l.price !== l.override) ||

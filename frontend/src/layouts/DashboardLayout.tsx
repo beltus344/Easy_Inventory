@@ -1,5 +1,5 @@
 import { clearCatalog } from '@/offline/privacy'
-import { useState, type ReactNode, useEffect } from 'react'
+import { useMemo, useState, type ReactNode, useEffect } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import {
   PanelLeft,
@@ -33,11 +33,17 @@ export function DashboardLayout({ children, page }: Props) {
     [term, search] = useState('')
   const { online, setUser, location, setLocation } = useSession()
   const d = useData()
-  const low = can(user, 'products') ? alerts(d, location) : []
+  const low = useMemo(() => (can(user, 'products') ? alerts(d, location) : []), [d, user, location])
   const [read, mark] = useState<string[]>([])
-  const unseen = low.filter((p) => !read.includes(p.id + ':' + p.qty))
+  const seen = new Set(read)
+  const unseen = low.filter((p) => !seen.has(p.id + ':' + p.qty))
   const matches = d.products
-    .filter((p) => [p.name, p.sku, p.barcode].join(' ').toLowerCase().includes(term.toLowerCase()))
+    .filter((p) =>
+      [p.name, p.sku, p.barcode, p.otherCodes, p.variant]
+        .join(' ')
+        .toLowerCase()
+        .includes(term.toLowerCase()),
+    )
     .slice(0, 6)
   const [compact, collapse] = useState(false)
   const [drawer, open] = useState(false)

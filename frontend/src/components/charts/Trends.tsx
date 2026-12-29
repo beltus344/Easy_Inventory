@@ -10,7 +10,7 @@ import {
   BarChart,
   Bar,
 } from 'recharts'
-import { type Row, total } from '@/types/domain'
+import { type Row, total, sumsBy } from '@/types/domain'
 import { money, dateLabel } from '@/utils/format'
 const tooltip = (
   <Tooltip
@@ -19,10 +19,12 @@ const tooltip = (
   />
 )
 export function Trends({ sales, bills, payments }: { sales: Row[]; bills: Row[]; payments: Row[] }) {
+  const salesByDate = sumsBy(sales, 'date'),
+    billsByDate = sumsBy(bills, 'date')
   const points = [...new Set([...sales, ...bills].map((r) => r.date))].sort().map((date) => ({
     date: dateLabel(date).slice(0, 6),
-    Sales: total(sales.filter((s) => s.date === date)),
-    Purchases: total(bills.filter((r) => r.date === date)),
+    Sales: salesByDate.get(date) || 0,
+    Purchases: billsByDate.get(date) || 0,
   }))
   const methods = [...new Set(payments.map((p) => p.method))].map((method) => ({
     method,

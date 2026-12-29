@@ -1,3 +1,6 @@
+import { catalogEntry } from '@/features/products/catalog'
+import { schemas } from '@/types/models'
+import { checkoutConflict } from './checkout'
 import { matches } from '@/offline/sync/dispatch'
 import { stocked, archiveWarning } from '@/features/inventory/valuation'
 import { postings, type Sale } from '@/features/sales/transactions'
@@ -41,7 +44,24 @@ export function visible(d: Data, u: User) {
   view.payments = d.payments.filter((p) => (p.supplier ? can(u, 'purchases') : can(u, 'billing')))
   if (!can(u, 'settings'))
     view.settings = d.settings.map((s) =>
-      record(Object.fromEntries(Object.entries(s).filter(([key]) => !key.startsWith('role-'))), s.id),
+      record(
+        Object.fromEntries(
+          Object.entries(s).filter(
+            ([key]) =>
+              !key.startsWith('role-') &&
+              ![
+                'ownerName',
+                'ownerEmail',
+                'setupBy',
+                'initialTerminal',
+                'terminalName',
+                'email',
+                'phone',
+              ].includes(key),
+          ),
+        ),
+        s.id,
+      ),
     )
   if (can(u, 'me')) view.settings = []
   if (!can(u, 'products')) {
@@ -51,10 +71,18 @@ export function visible(d: Data, u: User) {
   return view
 }
 export function commit(d: Data, u: User, batch: Batch) {
+  const draft = { ...d, audit: [...d.audit] }
+  const response = applyBatch(draft, u, batch)
+  if (response.ok) Object.assign(d, draft)
+  return response
+}
+function applyBatch(d: Data, u: User, batch: Batch) {
   if (batch.revision !== d.revision) return fail('Workspace changed. Refresh and try again.', 409)
   if (!batch.changes?.length) return fail('Empty request.')
   for (const { resource: r, row, remove } of batch.changes) {
     if (!resources.includes(r) || !row?.id) return fail('Invalid record.')
+    if (r === 'payments' && !can(u, row.supplier ? 'write:purchases' : 'write:billing'))
+      return fail('Payment permission denied.', 403)
     if (r === 'payments' && d.payments.some((p) => p.id === row.id))
       return fail('Payment already recorded.', 409)
     if (
@@ -89,7 +117,17 @@ export function commit(d: Data, u: User, batch: Batch) {
     const special =
       (r === 'payments' && can(u, 'write:purchases') && row.supplier) ||
       (r === 'attendance' && can(u, 'write:me') && row.employee === u.id) ||
-      (['stock', 'movements'].includes(r) && (can(u, 'write:billing') || can(u, 'write:purchases')))
+      (['stock', 'movements'].includes(r) &&
+        !remove &&
+        batch.changes.some(
+          (c) =>
+            !c.remove &&
+            c.row.location === row.location &&
+            ((c.resource === 'sales' && can(u, 'write:billing')) ||
+              (c.resource === 'purchases' &&
+                can(u, 'write:purchases') &&
+                c.row.product === row.product)),
+        ))
     if (!can(u, ('write:' + owners[r]) as `write:${(typeof owners)[typeof r]}`) && !special)
       return fail('Permission denied.', 403)
     if (
@@ -106,14 +144,21 @@ export function commit(d: Data, u: User, batch: Batch) {
       !row.name?.trim()
     )
       return fail('Name required.')
+    if (r === 'products' && !remove && row.status !== 'Archived') {
+      try {
+        Object.assign(row, catalogEntry(d.products, row))
+      } catch (e) {
+        return fail(e instanceof Error ? e.message : 'Invalid catalog entry.')
+      }
+    }
+    if (r === 'stock' && (!Number.isSafeInteger(+row.qty) || Number(row.qty) < 0))
+      return fail('Insufficient stock.')
     if (
-      r === 'products' &&
-      d.products.some(
-        (p) => p.id !== row.id && (p.sku === row.sku || (row.barcode && p.barcode === row.barcode)),
-      )
+      !remove &&
+      Object.hasOwn(schemas, r) &&
+      !schemas[r as keyof typeof schemas].safeParse(row).success
     )
-      return fail('SKU or barcode already exists.')
-    if (r === 'stock' && Number(row.qty) < 0) return fail('Insufficient stock.')
+      return fail('Invalid ' + r + ' record.')
     d[r] = d[r].filter((x) => x.id !== row.id)
     if (!remove) d[r].unshift(row)
   }
@@ -145,6 +190,8 @@ export const dataHandlers = [
       if (existing && !matches(body, d)) return fail('Transaction conflict.', 409)
       if (!existing) {
         try {
+          const problem = checkoutConflict(d, body.sale, u)
+          if (problem) return fail(problem, 409)
           const result = commit(d, u, {
             revision: d.revision,
             changes: postings(d, body),

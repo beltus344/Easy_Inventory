@@ -9,7 +9,7 @@ import { Editor, field, nameField, pick } from '@/components/forms/Editor'
 import { change, locations, named, total, record, type Row } from '@/types/domain'
 import { money, today } from '@/utils/format'
 import { books, validateEntry } from './ledger'
-import { balance, Ledger } from '../payments/Ledger'
+import { partnerBalances, Ledger } from '../payments/Ledger'
 import { Dialog } from '@/components/ui/dialog'
 export default function Accounting() {
   const d = useData(),
@@ -22,6 +22,7 @@ export default function Accounting() {
   const b = books(d, site),
     account = form === 'Account',
     supplier = tab === 'Payables'
+  const balances = partnerBalances(d, supplier)
   const banks = b.accounts.filter((a) => a.id === 'a1' || a.bank === 'Yes'),
     cash = ['a0', ...banks.map((r) => r.id)]
   const financial = ['Profit & loss', 'Balance sheet', 'Accounts', 'Bank accounts'].includes(tab)
@@ -89,7 +90,7 @@ export default function Accounting() {
           title={tab + ' · all locations'}
           rows={(supplier ? d.suppliers : d.customers).map((r) => ({
             ...r,
-            amount: String(balance(d, r.id, supplier)),
+            amount: String(balances.get(r.id) || 0),
           }))}
           cols={[['name', 'Account'], amount('amount', 'Outstanding')]}
           actions={(r) => (

@@ -4,6 +4,8 @@ This is a release plan. No resource, domain, image or deployment is provisioned.
 
 ## Frontend boundary
 
+Pin Node.js 26.15.1 LTS and npm 11.21.3 explicitly in the build environment and verify both versions in the job log. The root `.nvmrc` may be outside the selected build context.
+
 Use the repository with application base `/frontend`. Install with `npm ci` and build with `npm run build`. The artifact is `frontend/dist/` from the repository root. With the frontend base selected, use publish directory `/dist`, SPA mode and the generated static server port 80 for the Nixpacks option. Review the [Coolify Nixpacks guide](https://coolify.io/docs/applications/builds/nixpacks/deploy) for the installed release. Keep preview servers local.
 
 - Serve the app at the origin root over HTTPS with a valid certificate. Send browser history routes such as `/products` to `index.html`. Missing assets should return a file error. Revalidate `/sw.js` and `/index.html` on update. Fingerprinted assets can be cached long-term.

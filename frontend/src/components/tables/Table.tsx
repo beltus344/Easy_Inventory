@@ -12,7 +12,7 @@ import {
 import { Button } from '../ui/button'
 import { type Row } from '@/types/domain'
 import { dateLabel, money } from '@/utils/format'
-import { download } from '@/utils/files'
+import { download, csvCell as quote } from '@/utils/files'
 export type Col = [string, string, ((r: Row) => ReactNode)?]
 export const amount = (key = 'amount', label = 'Amount'): Col => [
   key,
@@ -89,12 +89,6 @@ export function Table({
   )
   const end = Math.max(0, Math.ceil(filtered.length / size) - 1),
     at = Math.min(end, page)
-  const quote = (v: string) =>
-    '"' +
-    String(v ?? '')
-      .replace(/^[=+@-]/, "'$&")
-      .replaceAll('"', '""') +
-    '"'
   function exportRows() {
     download(
       title + '.csv',

@@ -5,7 +5,7 @@ import { useUser, useSession } from '@/stores/session'
 import { Title, Tabs } from '@/components/shared/Common'
 import { Table, amount } from '@/components/tables/Table'
 import { Button } from '@/components/ui/button'
-import { type Row, named, scoped, outstanding, isSale } from '@/types/domain'
+import { type Row, sumsBy, scoped, isSale } from '@/types/domain'
 import { can } from '@/constants/access'
 
 import { Settle } from '../payments/Ledger'
@@ -20,6 +20,10 @@ export default function Billing({ history = false }: { history?: boolean }) {
     [newBill, open] = useState(false),
     [tab, select] = useState('Documents')
   const write = can(user, 'write:billing') && (!history || can(user, 'write:sales'))
+  const names = new Map(d.customers.map((c) => [c.id, c.name])),
+    reversed = new Set(d.sales.map((r) => r.original).filter(Boolean)),
+    payments = sumsBy(d.payments, 'document')
+  const outstanding = (r: Row) => Number(r.amount) - (payments.get(r.id) || 0)
   if (newBill) return <Terminal invoice exit={() => open(false)} />
   return (
     <div className="stack">
@@ -50,20 +54,17 @@ export default function Billing({ history = false }: { history?: boolean }) {
             .filter((r) => (tab === 'Returns' ? r.kind === 'Refund' : !history || isSale(r)))
             .map((r) => ({
               ...r,
-              partner: r.customer ? named(d.customers, r.customer) : 'Walk-in',
+              partner: r.customer ? names.get(r.customer) || '—' : 'Walk-in',
               state: r.original
                 ? 'Reversal'
-                : d.sales.some((s) => s.original === r.id)
+                : reversed.has(r.id)
                   ? 'Returned'
                   : !isSale(r)
                     ? 'Estimate'
-                    : outstanding(d, r)
+                    : outstanding(r)
                       ? 'Open'
                       : 'Settled',
-              due:
-                isSale(r) && !r.original && !d.sales.some((s) => s.original === r.id)
-                  ? String(outstanding(d, r))
-                  : '0',
+              due: isSale(r) && !r.original && !reversed.has(r.id) ? String(outstanding(r)) : '0',
             }))}
           cols={[
             ['name', 'Invoice'],
@@ -81,7 +82,7 @@ export default function Billing({ history = false }: { history?: boolean }) {
               <Button variant="outline" size="sm" onClick={() => set(r)}>
                 Preview
               </Button>
-              {write && isSale(r) && !r.original && !d.sales.some((s) => s.original === r.id) && (
+              {write && isSale(r) && !r.original && !reversed.has(r.id) && (
                 <>
                   <Settle row={r} />
                   {postsStock(r) && <ReturnAction row={r} />}

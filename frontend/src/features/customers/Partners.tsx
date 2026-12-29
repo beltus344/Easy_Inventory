@@ -4,11 +4,12 @@ import { amount } from '@/components/tables/Table'
 import { useData } from '@/hooks/useData'
 import { useUser } from '@/stores/session'
 import { can } from '@/constants/access'
-import { balance, Ledger } from '../payments/Ledger'
+import { partnerBalances, Ledger } from '../payments/Ledger'
 export default function Partners({ supplier = false }: { supplier?: boolean }) {
   const d = useData(),
     resource = supplier ? 'suppliers' : 'customers',
     write = can(useUser(), supplier ? 'write:suppliers' : 'write:customers')
+  const balances = partnerBalances(d, supplier)
   return (
     <Directory
       resource={resource}
@@ -27,7 +28,7 @@ export default function Partners({ supplier = false }: { supplier?: boolean }) {
               { ...field('discount', 'Additional discount (%)', 'number', true), max: 100 },
             ]),
       ]}
-      rows={d[resource].map((r) => ({ ...r, due: String(balance(d, r.id, supplier)) }))}
+      rows={d[resource].map((r) => ({ ...r, due: String(balances.get(r.id) || 0) }))}
       cols={[
         ['name', 'Name'],
         ['phone', 'Phone'],

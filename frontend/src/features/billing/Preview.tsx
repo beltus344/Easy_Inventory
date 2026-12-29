@@ -27,11 +27,17 @@ export function Preview({
   const [size, set] = useState<string>(thermal ? business?.thermal || '80mm' : business?.paper || 'A4')
   const lines: Line[] = JSON.parse(r.lines),
     list = snapshot?.payments ?? payments ?? d.payments.filter((p) => p.document === r.id)
+  const [dispatch, toggle] = useState(false)
   const small = size.includes('mm'),
     sign = Number(r.amount) < 0 ? -1 : 1
   return (
     <Dialog wide title="Print preview" onClose={close}>
-      <div className="row between no-print mb-5">
+      <div className="row between wrap no-print mb-5">
+        {snapshot && ['Normal invoice', 'GST invoice'].includes(r.kind) && (
+          <Button variant="outline" onClick={() => toggle(!dispatch)}>
+            {dispatch ? 'Show invoice' : 'Delivery challan preview'}
+          </Button>
+        )}
         <select aria-label="Paper size" value={size} onChange={(e) => set(e.target.value)}>
           {['58mm', '80mm', 'A4', 'A5'].map((s) => (
             <option key={s}>{s}</option>
@@ -60,68 +66,99 @@ export function Preview({
         </div>
         {business?.gstin && <div>GSTIN {business.gstin}</div>}
         <h3>
-          {r.kind} · {r.name}
+          {dispatch ? 'Delivery challan · Draft' : r.kind} · {r.name}
         </h3>
         <div>
           {dateLabel(r.date)} ·{' '}
           {customer?.name || (r.customer ? 'Customer unavailable' : 'Walk-in customer')}{' '}
           {customer?.gstin} {customer?.address}
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th>Item</th>
-              <th>Qty</th>
-              {!small && (
-                <>
-                  <th>Rate</th>
-                  <th>GST</th>
-                </>
-              )}
-              <th>Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((l) => (
-              <tr key={l.product}>
-                <td>
-                  {l.name} {l.sku}
-                  <br />
-                  {l.hsn && 'HSN ' + l.hsn + ' · '}
-                  {l.gst}%
-                </td>
-                <td>{l.qty}</td>
-                {!small && (
-                  <>
-                    <td>{money(l.price)}</td>
-                    <td>{money(sign * l.tax)}</td>
-                  </>
-                )}
-                <td>{money(sign * l.amount)}</td>
-              </tr>
+        {dispatch ? (
+          <>
+            <p>Simulated dispatch copy · No goods movement or statutory document issued.</p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>SKU</th>
+                  <th>Quantity</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lines.map((l) => (
+                  <tr key={l.product}>
+                    <td>{l.name}</td>
+                    <td>{l.sku}</td>
+                    <td>
+                      {l.qty} {l.unit}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p>Received by ____________________</p>
+          </>
+        ) : (
+          <>
+            <table>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Qty</th>
+                  {!small && (
+                    <>
+                      <th>Rate</th>
+                      <th>GST</th>
+                    </>
+                  )}
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lines.map((l) => (
+                  <tr key={l.product}>
+                    <td>
+                      {l.name} {l.sku}
+                      <br />
+                      {l.hsn && 'HSN ' + l.hsn + ' · '}
+                      {l.gst}%{!!l.discount && <small> · Discount {money(l.discount)}</small>}
+                    </td>
+                    <td>
+                      {l.qty} {l.unit}
+                    </td>
+                    {!small && (
+                      <>
+                        <td>{money(l.price)}</td>
+                        <td>{money(sign * l.tax)}</td>
+                      </>
+                    )}
+                    <td>{money(sign * l.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!!Number(r.discount) && <div>Discount applied · {money(+r.discount)}</div>}
+            <div>Taxable value · {money(+r.amount - Number(r.tax))}</div>
+            {Object.entries(splitTax(+r.tax, r.region)).map(([k, n]) => (
+              <div key={k}>
+                {k} · {money(n)}
+              </div>
             ))}
-          </tbody>
-        </table>
-        {!!Number(r.discount) && <div>Discount applied · {money(+r.discount)}</div>}
-        <div>Taxable value · {money(+r.amount - Number(r.tax))}</div>
-        {Object.entries(splitTax(+r.tax, r.region)).map(([k, n]) => (
-          <div key={k}>
-            {k} · {money(n)}
-          </div>
-        ))}
-        <h3>Total {money(+r.amount)}</h3>
-        {list.map((p) => (
-          <div key={p.id}>
-            {p.method} · {money(+p.amount)}
-          </div>
-        ))}
-        {!['Quotation', 'Proforma invoice'].includes(r.kind) && (
-          <b>
-            {snapshot ? 'Balance at issue' : 'Balance'}{' '}
-            {money(+r.amount - list.reduce((sum, p) => sum + Number(p.amount), 0))}
-          </b>
+            <h3>Total {money(+r.amount)}</h3>
+            {list.map((p) => (
+              <div key={p.id}>
+                {p.method} · {money(+p.amount)}
+              </div>
+            ))}
+            {!['Quotation', 'Proforma invoice'].includes(r.kind) && (
+              <b>
+                {snapshot ? 'Balance at issue' : 'Balance'}{' '}
+                {money(+r.amount - list.reduce((sum, p) => sum + Number(p.amount), 0))}
+              </b>
+            )}
+            <div>Simulated billing · No payment verified</div>
+          </>
         )}
-        <div>Simulated billing · No payment verified</div>
         <div>{business?.footer}</div>
       </article>
     </Dialog>

@@ -70,3 +70,9 @@ Type checking, lint, 27 Vitest tests, the production build and four targeted Chr
 - **K** · ESLint, strict TypeScript, 63 Vitest tests, production build and all 18 Playwright tests passed. Preserved 27 supplied unit/component and 11 supplied browser tests. Saved 15 comparison screenshots.
 
 Read the [consolidated change report](phase-11/CHANGE_REPORT.md), [regression results](phase-11/REGRESSION_TEST_REPORT.md), [backend readiness proposal](phase-11/BACKEND_INTEGRATION_READINESS.md) and [remaining limits](phase-11/REMAINING_LIMITATIONS.md).
+
+## Phase 12 · 29 December 2026
+
+**Conditionally accepted for backend integration.** The [plan](phase-12/PLAN.md) and [acceptance report](phase-12/FRONTEND_ACCEPTANCE_REPORT.md) cover the approved baseline, defects, private mock installation, catalog and CSV, Code 39, weighted POS, purchasing, financial precision, domain checks, recovery and performance. Node 26.15.1 LTS was tested with npm 11.21.3. The existing application lock graph and EasyInventoryDB v2 schema remain intact.
+
+The [final checks](phase-12/FINAL_TEST_REPORT.md) passed 90 unit/component and 30 browser cases including all original 81. See the [original requirements](phase-12/REQUIREMENT_TRACEABILITY_MATRIX.md), [feature gaps](phase-12/FEATURE_GAP_REPORT.md), [industry scope](phase-12/INDUSTRY_FEATURE_MATRIX.md), [performance](phase-12/PERFORMANCE_REPORT.md), [offline evidence](phase-12/OFFLINE_STRESS_TEST_REPORT.md), [security review](phase-12/SECURITY_REVIEW.md), [release blockers](phase-12/REMAINING_LIMITATIONS.md) and [integration package](../../docs/backend-handoff/README.md). The API and persistence requirements are proposals. Phase 13, backend development and deployment remain outside this approval.

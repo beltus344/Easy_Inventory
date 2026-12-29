@@ -7,7 +7,7 @@ import { useSession, useUser } from '@/stores/session'
 import { can } from '@/constants/access'
 import { Title, Range, Metrics } from '@/components/shared/Common'
 import { type Col, Table, amount } from '@/components/tables/Table'
-import { locations, named, scoped, total, isSale, outstanding, type Row } from '@/types/domain'
+import { locations, named, scoped, total, isSale, sumsBy, type Row } from '@/types/domain'
 import { today, money } from '@/utils/format'
 import { books } from '../accounting/ledger'
 import { attendanceCols } from '../attendance/time'
@@ -32,17 +32,25 @@ export default function Reports() {
       igst: String(split.IGST || 0),
     }
   })
-  const partners = (supplier: boolean) =>
-    (supplier ? d.suppliers : d.customers).map((p) => {
-      const rows = (supplier ? bills : sales).filter(
-        (r) => r[supplier ? 'supplier' : 'customer'] === p.id,
-      )
-      return {
-        ...p,
-        amount: String(total(rows)),
-        due: String(rows.reduce((s, r) => s + outstanding(d, r), 0)),
-      }
-    })
+  const paid = sumsBy(d.payments, 'document')
+  const returned = new Set(d.purchases.map((r) => r.original).filter(Boolean))
+  const partners = (supplier: boolean) => {
+    const totals = new Map<string, { amount: number; due: number }>()
+    for (const r of supplier ? bills : sales) {
+      const id = supplier ? r.supplier : r.customer
+      const row = totals.get(id) ?? { amount: 0, due: 0 }
+      row.amount += +r.amount
+      if (!supplier || !returned.has(r.id))
+        row.due +=
+          (supplier && r.original ? -(paid.get(r.original) || 0) : +r.amount) - (paid.get(r.id) || 0)
+      totals.set(id, row)
+    }
+    return (supplier ? d.suppliers : d.customers).map((p) => ({
+      ...p,
+      amount: String(totals.get(p.id)?.amount ?? 0),
+      due: String(totals.get(p.id)?.due ?? 0),
+    }))
+  }
   const partnerCols: Col[] = [['name', 'Partner'], amount(), amount('due', 'Balance')]
   const base: Col[] = [
     ['name', 'Document'],
@@ -85,7 +93,7 @@ export default function Reports() {
       ],
     ]
   }
-  if (can(user, 'purchases') && can(user, 'billing')) {
+  if (can(user, 'purchases')) {
     options.Purchases = [bills, base]
     options.Suppliers = [partners(true), partnerCols]
   }

@@ -25,9 +25,11 @@ export default function Inventory() {
   const list = valuation(d, location),
     low = list.filter((r) => ['Low', 'Out of stock'].includes(r.status))
   const transfer = form === 'Request transfer'
+  const productsById = new Map(d.products.map((p) => [p.id, p.name])),
+    day = today()
   const annotated = (r: Row) => ({
     ...r,
-    item: named(d.products, r.product),
+    item: productsById.get(r.product) || '—',
     site: named(sites, r.location),
     destination: named(sites, r.to),
   })
@@ -48,7 +50,7 @@ export default function Inventory() {
           ['Units', total(list, 'qty')],
           ['Stock valuation', money(total(list))],
           ['Low or empty', low.length],
-          ['Expired lots', list.filter((r) => r.expiry && r.expiry < today() && +r.qty > 0).length],
+          ['Expired lots', list.filter((r) => r.expiry && r.expiry < day && +r.qty > 0).length],
         ]}
       />
       <Tabs
@@ -133,6 +135,8 @@ export default function Inventory() {
             ['site', 'Location'],
             ['qty', 'Units'],
             badge(),
+            ['min', 'Minimum'],
+            ['reorder', 'Reorder at', (r) => r.reorder || r.min || '—'],
             amount('amount', 'Value'),
             ['batch', 'Batch'],
             ['expiry', 'Expiry'],

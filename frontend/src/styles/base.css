@@ -4,7 +4,7 @@
   font-display: swap;
   src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
 }
-@import 'tailwindcss';
+@import 'tailwindcss' source('../');
 :root {
   --bg: #f6f8fa;
   --card: white;

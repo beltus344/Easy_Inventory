@@ -5,3 +5,8 @@ export function download(filename: string, content: string, type = 'text/csv') {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
+export function csvCell(value: string) {
+  const s = String(value ?? '')
+  const unsafe = /^\s*[=+@＝＋＠－\t\n\r-]/u.test(s)
+  return '"' + (unsafe ? "'" : '') + s.replaceAll('"', '""') + '"'
+}

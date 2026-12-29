@@ -1,13 +1,25 @@
+import { csvCell, download } from '@/utils/files'
 import { can } from '@/constants/access'
 import { useUser } from '@/stores/session'
 import { openShift, settlement } from './cash'
 import { useState } from 'react'
 import { useData, useSave } from '@/hooks/useData'
-import { type Row, type Data, outstanding, change, isSale } from '@/types/domain'
+import { type Row, type Data, outstanding, change, isSale, sumsBy } from '@/types/domain'
 import { Table, amount } from '@/components/tables/Table'
 import { Editor, field, pick } from '@/components/forms/Editor'
 import { Button } from '@/components/ui/button'
 import { money } from '@/utils/format'
+export function partnerBalances(d: Data, supplier: boolean) {
+  const docs = supplier ? d.purchases.filter((p) => p.status === 'Received') : d.sales.filter(isSale)
+  const paid = sumsBy(d.payments, 'document'),
+    balances = new Map<string, number>()
+  for (const r of docs) {
+    const id = supplier ? r.supplier : r.customer
+    // Reversals and their originals net together for the same counterparty.
+    balances.set(id, (balances.get(id) || 0) + Number(r.amount) - (paid.get(r.id) || 0))
+  }
+  return balances
+}
 export function balance(d: Data, id: string, supplier: boolean) {
   return (
     supplier
@@ -23,6 +35,7 @@ export function Settle({ row }: { row: Row }) {
     shift = openShift(d, user.id, row.location)
   const due = outstanding(d, row)
   if (!can(user, row.supplier ? 'write:purchases' : 'write:billing')) return null
+  if (row.supplier && d.purchases.some((p) => p.original === row.id)) return <span>Returned</span>
   if (!row.supplier && (row.original || d.sales.some((s) => s.original === row.id)))
     return <span>Reversed</span>
   if (!due) return <span className="tag">Settled</span>
@@ -66,6 +79,30 @@ export function Ledger({ id, supplier, write }: { id: string; supplier: boolean;
   return (
     <>
       <h3>Outstanding · {money(balance(d, id, supplier))}</h3>
+      <Button
+        variant="outline"
+        onClick={() => {
+          const ids = new Set(bills.map((b) => b.id))
+          const payments = d.payments.filter((p) => ids.has(p.document))
+          const entries = [
+            ...bills.map((b) => [b.date, b.name, b.kind, b.amount, '', String(outstanding(d, b))]),
+            ...payments.map((p) => [p.date, p.name, p.method, '', p.amount, '']),
+          ]
+          entries.sort((a, b) => a[0].localeCompare(b[0]))
+          download(
+            (supplier ? 'supplier' : 'customer') + '-statement.csv',
+            [
+              ['Date', 'Reference', 'Type', 'Billed (paise)', 'Paid (paise)', 'Open now (paise)'],
+              ...entries,
+              ['', 'Total outstanding', '', '', '', String(balance(d, id, supplier))],
+            ]
+              .map((row) => row.map(csvCell).join(','))
+              .join('\r\n'),
+          )
+        }}
+      >
+        Export statement
+      </Button>
       <Table
         title={supplier ? 'Purchase history' : 'Sales history'}
         rows={bills.map((r) => ({ ...r, due: String(outstanding(d, r)) }))}

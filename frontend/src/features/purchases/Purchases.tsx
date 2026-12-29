@@ -1,3 +1,5 @@
+import { printDocument } from '@/hardware/printer'
+import '../billing/print.css'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { can } from '@/constants/access'
@@ -14,11 +16,13 @@ import { Dialog } from '@/components/ui/dialog'
 import { money, today } from '@/utils/format'
 import { move } from '../inventory/stock'
 import { Settle } from '../payments/Ledger'
-import { purchase, receive, reversePurchase } from './logic'
+import { Receive } from './Receive'
+import { purchase, approveOrder, reversePurchase } from './logic'
 export default function Purchases() {
   const d = useData(),
     save = useSave(),
-    write = can(useUser(), 'write:purchases'),
+    user = useUser(),
+    write = can(user, 'write:purchases'),
     location = useSession((s) => s.location)
   const [tab, set] = useState('All'),
     [form, open] = useState(false),
@@ -39,6 +43,7 @@ export default function Purchases() {
     { ...field('qty', 'Quantity', 'number'), min: 1 },
     field('price', 'Unit cost before GST (₹)', 'money'),
     pick('gst', 'GST (%)', ['0', '5', '12', '18', '28']),
+    { ...field('discountRate', 'Purchase discount (%)', 'number', true), step: 0.01, max: 100 },
   ]
   return (
     <div className="stack">
@@ -66,11 +71,16 @@ export default function Purchases() {
           title="Purchase history"
           rows={list
             .filter((r) => tab === 'All' || r.kind === tab)
-            .map((r) => ({ ...r, partner: named(d.suppliers, r.supplier) }))}
+            .map((r) => ({
+              ...r,
+              progress: r.kind === 'Purchase order' ? (r.received || '0') + ' / ' + r.qty : r.qty,
+              partner: named(d.suppliers, r.supplier),
+            }))}
           cols={[
             ['name', 'Reference'],
             ['date', 'Date'],
             ['partner', 'Supplier'],
+            ['progress', 'Received'],
             ['kind', 'Type'],
             badge(),
             amount('tax', 'GST'),
@@ -83,28 +93,45 @@ export default function Purchases() {
               </Button>
               {write &&
                 (r.status === 'Ordered' ? (
-                  <Confirm
-                    label="Receive"
-                    description="Receive all goods into stock and post invoice?"
-                    run={() => save('Goods received', ...receive(d, r))}
-                  />
-                ) : (
                   <>
-                    <Settle row={r} />
-                    {r.kind === 'Purchase invoice' && !d.purchases.some((p) => p.original === r.id) && (
+                    {!r.approvedBy && (
                       <Confirm
-                        label="Return"
-                        description="Reverse the entire purchase and reduce stock? Settle the resulting credit separately."
-                        run={async () => {
-                          try {
-                            await save('Return recorded', ...reversePurchase(d, r))
-                          } catch (e) {
-                            toast.error(message(e))
-                          }
-                        }}
+                        label="Approve"
+                        description="Approve this order for receiving?"
+                        run={() =>
+                          save(
+                            'Order approved',
+                            approveOrder(
+                              d,
+                              d.purchases.find((x) => x.id === r.id)!,
+                              user.id,
+                            ),
+                          )
+                        }
                       />
                     )}
+                    <Receive order={d.purchases.find((x) => x.id === r.id)!} />
                   </>
+                ) : (
+                  r.status === 'Received' && (
+                    <>
+                      <Settle row={r} />
+                      {r.kind === 'Purchase invoice' &&
+                        !d.purchases.some((p) => p.original === r.id) && (
+                          <Confirm
+                            label="Return"
+                            description="Reverse the entire purchase and reduce stock? Settle the resulting credit separately."
+                            run={async () => {
+                              try {
+                                await save('Return recorded', ...reversePurchase(d, r))
+                              } catch (e) {
+                                toast.error(message(e))
+                              }
+                            }}
+                          />
+                        )}
+                    </>
+                  )
                 ))}
             </>
           )}
@@ -112,15 +139,39 @@ export default function Purchases() {
       )}
       {detail && (
         <Dialog title={detail.name} onClose={() => view(undefined)}>
-          <Details
-            row={detail}
-            fields={[
-              ...fields,
-              field('ordered', 'Order date'),
-              field('tax', 'GST', 'money'),
-              field('amount', 'Total', 'money'),
-            ]}
-          />
+          <article className="invoice">
+            <h3>
+              {detail.kind} · {detail.name}
+            </h3>
+            <p>Simulated purchase · Internal copy</p>
+            <p>
+              {detail.supplierName || detail.partner} ·{' '}
+              {detail.productName || named(d.products, detail.product)} ·{' '}
+              {detail.siteName || named(locations(d), detail.location)}
+            </p>
+            {!detail.supplierName && <p>Legacy record · Current names shown</p>}
+            <Details
+              row={detail}
+              fields={[
+                ...fields.filter((f) => !['supplier', 'product', 'location'].includes(f.key)),
+                field('ordered', 'Order date'),
+                field('batch', 'Batch'),
+                field('expiry', 'Expiry'),
+                field('approvedBy', 'Approved by'),
+                field('receivedBy', 'Received by'),
+                field('discount', 'Discount', 'money'),
+                field('tax', 'GST', 'money'),
+                field('amount', 'Total', 'money'),
+              ]}
+            />
+          </article>
+          <div className="row wrap no-print mt-3">
+            {['A4', 'A5'].map((size) => (
+              <Button variant="outline" key={size} onClick={() => printDocument(size)}>
+                Print {size}
+              </Button>
+            ))}
+          </div>
         </Dialog>
       )}
       {form && (
@@ -130,7 +181,15 @@ export default function Purchases() {
           onClose={() => open(false)}
           submit={(r) => {
             if (d.purchases.some((p) => p.name === r.name)) throw Error('Reference already exists.')
-            const row = purchase(r)
+            const sku = d.products.find((p) => p.id === r.product)!
+            const row = purchase({
+              ...r,
+              supplierName: named(d.suppliers, r.supplier),
+              productName: sku.name,
+              siteName: named(locations(d), r.location),
+              batch: sku.batch || '',
+              expiry: sku.expiry || '',
+            })
             return save(
               'Purchase saved',
               change('purchases', row),

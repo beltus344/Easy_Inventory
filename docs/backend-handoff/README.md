@@ -1,6 +1,10 @@
 # Backend handoff
 
-**Proposal only.** The existing frontend remains independently runnable. There is no backend package, Python environment, Django project, database migration, broker, worker or device service in the repository. Review [frontend acceptance](FRONTEND_ACCEPTANCE.md) before integration planning.
+**Proposal only.** The existing frontend remains independently runnable. There is no backend package, Python environment, Django project, database migration, broker, worker or device service in the repository. Review [Phase 12 acceptance](../../frontend/docs/phase-12/FRONTEND_ACCEPTANCE_REPORT.md) and [earlier repository checks](FRONTEND_ACCEPTANCE.md) before integration planning.
+
+## Phase 12 package
+
+Start with the [integration plan](INTEGRATION_PLAN.md) and [OpenAPI proposal](API_SPECIFICATION.yaml). Review the [route and model inventory](DOMAIN_MODELS.md), [persistence requirements](DATABASE_REQUIREMENTS.md), [permission matrix](PERMISSION_MATRIX.md), [transaction and approval rules](TRANSACTION_RULES.md) and [offline protocol](OFFLINE_SYNC_PROTOCOL.md). The [hardware proposal](../architecture/HARDWARE_BRIDGE.md) remains separate from the web application.
 
 ## Recommended future structure
 

@@ -1,3 +1,4 @@
+import { grams } from '../taxation/precision'
 import { Minus, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -18,7 +19,7 @@ interface Props {
   payable: boolean
   show: (v: string) => void
   checkout: () => void
-  update: (id: string, qty: number, override?: number) => void
+  update: (id: string, qty: number, override?: number) => boolean | undefined
 }
 export function Basket({
   controller,
@@ -130,6 +131,57 @@ export function Basket({
                 </Button>
               </div>
             </div>
+            <div className="row wrap">
+              {can(user, 'override') && (
+                <label>
+                  Line discount %
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={item.lineDiscount ?? ''}
+                    onChange={(e) =>
+                      patch({
+                        items: cart.items.map((i) =>
+                          i === item ? { ...i, lineDiscount: e.target.value } : i,
+                        ),
+                      })
+                    }
+                  />
+                </label>
+              )}
+              {p?.unit?.toLowerCase() === 'g' && (
+                <label>
+                  Weight (kg)
+                  <input
+                    key={item.qty}
+                    type="number"
+                    min="0.001"
+                    step="0.001"
+                    defaultValue={item.qty / 1000}
+                    onBlur={(e) => {
+                      try {
+                        if (!update(item.product, grams(e.target.value)))
+                          e.target.value = String(item.qty / 1000)
+                      } catch (err) {
+                        toast.error(message(err))
+                        e.target.value = String(item.qty / 1000)
+                      }
+                    }}
+                  />
+                  <small>Stock and price per gram</small>
+                </label>
+              )}
+              {Number(p?.packSize) > 1 && (
+                <Button
+                  variant="outline"
+                  onClick={() => update(item.product, item.qty + Number(p?.packSize))}
+                >
+                  Add pack of {p?.packSize}
+                </Button>
+              )}
+            </div>
           </div>
         )
       })}
@@ -140,6 +192,7 @@ export function Basket({
             type="number"
             min="0"
             max="100"
+            step="0.01"
             value={cart.discount}
             placeholder="0"
             onChange={(e) => patch({ discount: e.target.value })}

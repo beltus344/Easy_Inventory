@@ -6,7 +6,7 @@ import { persistSale } from '@/offline/repositories/sales'
 import { useQueryClient } from '@tanstack/react-query'
 import { key } from '@/hooks/useData'
 import type { Data } from '@/types/domain'
-import { useState, useRef, useEffect } from 'react'
+import { useMemo, useState, useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { Maximize, Package, ScanBarcode } from 'lucide-react'
 import { toast } from 'sonner'
@@ -16,7 +16,7 @@ import { can } from '@/constants/access'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Title, Tabs } from '@/components/shared/Common'
-import { type Row, units } from '@/types/domain'
+import { type Row, stockByProduct } from '@/types/domain'
 import { money } from '@/utils/format'
 import { message } from '@/api/interceptors'
 import { postsStock, buildSale, postings, type Sale } from '../sales/transactions'
@@ -31,7 +31,9 @@ export default function Terminal(props: Props) {
     d = useData()
   const user = useUser()
   const key = 'register-site:' + user.id
-  const [initial] = useState(() => sessionStorage.getItem(key) || d.branches[0]?.id || '')
+  const [initial] = useState(
+    () => sessionStorage.getItem(key) || d.settings[0]?.initialBranch || d.branches[0]?.id || '',
+  )
   const site = location || initial
   const valid = !!sellingSite(d, site)
   useEffect(() => {
@@ -67,20 +69,30 @@ function Register({ site, invoice, exit }: Props & { site: string }) {
   const input = useRef<HTMLInputElement>(null)
   const shift = openShift(d, user.id, site)
   const customer = d.customers.find((r) => r.id === cart.customer)
-  const products = d.products.filter(
-    (r) =>
-      r.status !== 'Archived' &&
-      (category === 'All' || d.categories.find((c) => c.id === r.category)?.name === category) &&
-      [r.name, r.variant, r.sku, r.barcode].join(' ').toLowerCase().includes(term.toLowerCase()),
+  const [limit, showMore] = useState(48)
+  const counts = useMemo(() => stockByProduct(d.stock, site), [d.stock, site])
+  const available = (id: string) => counts.get(id) || 0
+  const products = useMemo(
+    () =>
+      d.products.filter(
+        (r) =>
+          r.status !== 'Archived' &&
+          (category === 'All' || d.categories.find((c) => c.id === r.category)?.name === category) &&
+          [r.name, r.variant, r.sku, r.barcode, r.otherCodes]
+            .join(' ')
+            .toLowerCase()
+            .includes(term.toLowerCase()),
+      ),
+    [category, d.products, d.categories, term],
   )
 
   function update(id: string, qty: number, override?: number) {
     const current = controller.current()
     const other = current.items.filter((l) => l.product !== id),
       existing = current.items.find((l) => l.product === id)
-    const item: Item = { product: id, override: override ?? existing?.override, qty }
+    const item: Item = { ...existing, product: id, override: override ?? existing?.override, qty }
     if (
-      qty > units(d, site, id) &&
+      qty > available(id) &&
       !['Quotation', 'Proforma invoice', 'Credit note', 'Debit note'].includes(cart.kind)
     ) {
       toast.error('Not enough stock.')
@@ -143,6 +155,10 @@ function Register({ site, invoice, exit }: Props & { site: string }) {
   }
   async function finish() {
     if (busy) return
+    if (cart.items.some((i) => i.lineDiscount) && !can(user, 'override')) {
+      toast.error('Override permission required for line discounts.')
+      return
+    }
     lock(true)
     try {
       if (!invoice && !shift) throw Error('This drawer has closed. Open a shift before checkout.')
@@ -233,6 +249,7 @@ function Register({ site, invoice, exit }: Props & { site: string }) {
               aria-label="Scan barcode"
               value={term}
               onChange={(e) => {
+                showMore(48)
                 search(e.target.value)
                 announce('')
               }}
@@ -255,26 +272,34 @@ function Register({ site, invoice, exit }: Props & { site: string }) {
           <Tabs
             values={['All', ...d.categories.filter((r) => r.kind === 'Category').map((r) => r.name)]}
             value={category}
-            set={filter}
+            set={(v) => {
+              showMore(48)
+              filter(v)
+            }}
           />
           <div className="tiles">
-            {products.map((p) => (
+            {products.slice(0, limit).map((p) => (
               <button
                 className="panel"
                 key={p.id}
-                disabled={postsStock(cart) && units(d, site, p.id) < 1}
+                disabled={postsStock(cart) && available(p.id) < 1}
                 onClick={() => add(p)}
               >
                 {p.image ? <img src={p.image} alt="" /> : <Package />}
                 <b>
                   {p.name} {p.variant}
                 </b>
-                <small className={units(d, site, p.id) < 1 ? 'unavailable' : ''}>
-                  {p.sku} · {units(d, site, p.id) < 1 ? 'Out of stock' : units(d, site, p.id) + ' left'}
+                <small className={available(p.id) < 1 ? 'unavailable' : ''}>
+                  {p.sku} · {available(p.id) < 1 ? 'Out of stock' : available(p.id) + ' left'}
                 </small>
                 <strong>{money(priceFor(p, customer))}</strong>
               </button>
             ))}
+            {products.length > limit && (
+              <Button variant="outline" onClick={() => showMore(limit + 48)}>
+                Show more products
+              </Button>
+            )}
             {!products.length && <p>No products found</p>}
           </div>
         </section>

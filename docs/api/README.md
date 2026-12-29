@@ -2,6 +2,8 @@
 
 The [frontend contract reference](../../frontend/docs/API_CONTRACTS.md) contains the compatibility payloads and proposed resource and command tables. Keep endpoint definitions there until an agreed server specification supersedes them. There is no running Django API in this repository.
 
+The Phase 12 [OpenAPI proposal](../backend-handoff/API_SPECIFICATION.yaml) and [integration plan](../backend-handoff/INTEGRATION_PLAN.md) separate the current v1 interface from suggested v2 resources. Versioning is proposed and requires agreement.
+
 ## What the client uses today
 
 The [Axios client](../../frontend/src/api/client.ts) uses the public API base, credentials and CSRF header handling. [Endpoint constants](../../frontend/src/api/endpoints.ts) define authentication, workspace and synchronization paths. The default base is `/api/v1`. Development [MSW handlers](../../frontend/src/mocks/handlers/data.ts) provide the workspace and replay behavior.

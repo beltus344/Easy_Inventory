@@ -14,7 +14,7 @@ Follow the [Coolify Nixpacks deployment guide](https://coolify.io/docs/applicati
 |---|---|
 |Builder|Nixpacks with static output|
 |Base directory|/frontend for the parent repository or / when this project is the repository root|
-|Node|24, for example via NIXPACKS_NODE_VERSION|
+|Node|26.15.1 LTS, verify the selected runtime and bundled npm in build logs|
 |Install|npm ci|
 |Build|npm run build|
 |Publish directory|/dist relative to the configured project base|

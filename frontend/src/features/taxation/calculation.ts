@@ -1,11 +1,14 @@
 import { type Data, type Row } from '@/types/domain'
+import { checked, discountFor, taxFor } from './precision'
 export interface Item {
   product: string
   qty: number
   override?: number
+  lineDiscount?: string
 }
 export interface Line extends Item {
   sku?: string
+  unit?: string
   discount?: number
   name: string
   price: number
@@ -46,12 +49,14 @@ export function calculate(d: Data, c: Cart) {
     settings = d.settings[0]
   const coupon = c.coupon.trim().toUpperCase()
   const invalidCoupon = !!coupon && coupon !== settings?.coupon?.toUpperCase()
-  const rate =
-    Number(c.discount || 0) +
-    Number(customer?.discount || 0) +
-    (coupon && !invalidCoupon ? Number(settings.discount || 0) : 0)
-  if (!Number.isFinite(rate) || rate < 0 || rate > 100)
-    throw Error('Total discount must be between 0 and 100%.')
+  const rates = [
+    c.discount,
+    customer?.discount || '',
+    coupon && !invalidCoupon ? settings.discount || '' : '',
+  ]
+  discountFor(0, ...rates)
+  if (new Set(c.items.map((i) => i.product)).size !== c.items.length)
+    throw Error('Combine duplicate product lines.')
   let gross = 0,
     discount = 0,
     cost = 0,
@@ -62,16 +67,24 @@ export function calculate(d: Data, c: Cart) {
     if (!p || p.status === 'Archived') throw Error('Unavailable product. Remove it from the cart.')
     const price = item.override ?? priceFor(p, customer),
       base = price * item.qty
-    if (!Number.isSafeInteger(base) || base < 0 || !Number.isInteger(item.qty) || item.qty < 1)
+    if (
+      !Number.isSafeInteger(price) ||
+      !Number.isSafeInteger(+p.cost) ||
+      +p.cost < 0 ||
+      !Number.isSafeInteger(base) ||
+      base < 0 ||
+      !Number.isInteger(item.qty) ||
+      item.qty < 1
+    )
       throw Error('Invalid price or quantity.')
-    const deduction = Math.round((base * rate) / 100),
+    const deduction = discountFor(base, ...rates, item.lineDiscount || ''),
       net = base - deduction,
       gst = c.kind === 'Normal invoice' ? 0 : Number(p.gst)
     if (!p.gst || ![0, 5, 12, 18, 28].includes(gst)) throw Error('Check the GST rate for ' + p.name)
     const inclusive = c.taxMode === 'Inclusive'
-    const lineTax = Math.round((net * gst) / (inclusive ? 100 + gst : 100)),
+    const lineTax = taxFor(net, gst, inclusive),
       lineAmount = net + (inclusive ? 0 : lineTax)
-    gross += base
+    gross = checked(gross + base)
     discount += deduction
     tax += lineTax
     amount += lineAmount
@@ -79,6 +92,7 @@ export function calculate(d: Data, c: Cart) {
     return {
       ...item,
       sku: p.sku,
+      unit: p.unit,
       discount: deduction,
       name: [p.name, p.variant].filter(Boolean).join(' '),
       price,
@@ -100,9 +114,9 @@ export function gstSummary(sales: Row[], bills: Row[]) {
   const tax = (rows: Row[]) =>
     rows.reduce((n, r) => {
       if (!Number.isSafeInteger(Number(r.tax))) throw Error('Invalid tax value on ' + r.name)
-      return n + Number(r.tax)
+      return checked(n + Number(r.tax))
     }, 0)
   const output = tax(sales),
     input = tax(bills)
-  return { output, input, net: output - input }
+  return { output, input, net: checked(output - input) }
 }

@@ -31,7 +31,7 @@ export function valuation(d: Data, location = ''): Row[] {
               ? 'Archived stock'
               : !qty
                 ? 'Out of stock'
-                : qty <= Number(p.min)
+                : qty <= Number(p.reorder || p.min)
                   ? 'Low'
                   : 'Available',
           },

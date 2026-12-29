@@ -1,3 +1,5 @@
+import { named } from '@/types/domain'
+import { type Col } from '@/components/tables/Table'
 import { Directory } from '@/components/shared/Directory'
 import { nameField, field, pick } from '@/components/forms/Editor'
 import { useData } from '@/hooks/useData'
@@ -21,6 +23,7 @@ export default function Branches({ warehouse = false }: { warehouse?: boolean })
       ]}
       cols={[
         ['name', 'Name'],
+        ...(warehouse ? [['branch', 'Branch', (r) => named(d.branches, r.branch)] as Col] : []),
         ['city', 'City'],
         ['state', 'State'],
         ['address', 'Address'],

@@ -2,11 +2,11 @@
 
 Easy Inventory is an inventory, point of sale and billing application for Indian businesses. The frontend supports local evaluation with sample records, simulated payments and devices, and offline checkout during an active session.
 
-**Current status.** Phase 11 frontend stabilization is complete for the tested scenarios. [Phase 12 acceptance](docs/backend-handoff/FRONTEND_ACCEPTANCE.md) records local verification and release limits. The repository contains the frontend and shared guidance. Django, the local hardware bridge and deployment are future work. Keep real sales, private customer records and production credentials out of the demo.
+**Phase 12 is conditionally accepted for backend integration.** The [acceptance report](frontend/docs/phase-12/FRONTEND_ACCEPTANCE_REPORT.md) covers local verification, release blockers and the [proposed integration package](docs/backend-handoff/INTEGRATION_PLAN.md). The repository contains the frontend and shared guidance. Django, the local hardware bridge and deployment are future work. Keep real sales, private customer records and production credentials out of the demo.
 
 ## Run in a browser
 
-Use Node.js 22.13 or newer on the 22.x line, or Node.js 24 or newer, with npm. From the repository root, install the locked dependencies on first setup and start Vite.
+Use Node.js 26.15.1 LTS and its bundled npm 11.21.3. With nvm, run `nvm install` from the root to use `.nvmrc`. From the repository root, install the locked dependencies on first setup and start Vite.
 
 ```sh
 cd frontend
@@ -29,7 +29,7 @@ Run these commands inside `frontend/`. The repository root has no package manage
 |`npm run lint`|Run ESLint.|
 |`npm run typecheck`|Check TypeScript without emitting files.|
 |`npm run test`|Run Vitest unit and component tests.|
-|`npm run build`|Build `frontend/dist/` and check output for known demo identity markers.|
+|`npm run build`|Build `frontend/dist/` and check output for demo identity and credential patterns.|
 |`npm run check`|Run typecheck, lint, Vitest and the production build.|
 |`npm run e2e`|Run Playwright after a build. Chrome is the default channel.|
 |`npm run preview`|Preview the latest production build locally. Sign-in requires a server.|
@@ -49,4 +49,4 @@ One Git repository covers the workspace. Keep application-specific configuration
 
 The root ignore rules cover private environment files, key material, generated outputs and the default names of confidential workspace and recovery downloads. Review staged contents before sharing. Git ignore rules cannot detect sensitive values embedded in a tracked file.
 
-Before any release, review the [Coolify and routing plan](docs/architecture/DEPLOYMENT.md) and [remaining limits](frontend/docs/phase-11/REMAINING_LIMITATIONS.md). Live use requires verified server authentication, permissions, transactional and financial controls, recovery, physical device testing and deployment acceptance.
+Before any release, review the [Coolify and routing plan](docs/architecture/DEPLOYMENT.md) and [remaining limits](frontend/docs/phase-12/REMAINING_LIMITATIONS.md). Live use requires verified server authentication, permissions, transactional and financial controls, recovery, physical device testing and deployment acceptance.

@@ -65,6 +65,10 @@ POST sync/ accepts id, sale and payments. The Idempotency-Key header, id and sal
 - Network failures, malformed acknowledgments and server errors retain the queue item. Backoff doubles from four seconds up to five minutes. The operator can retry manually.
 - Never interpret payment method selection or a development acknowledgment as real payment verification. Provider integration, final accounting, audit integrity and actual hardware communication belong outside this mock.
 
+## Phase 12 handoff
+
+Use the [OpenAPI draft](../../docs/backend-handoff/API_SPECIFICATION.yaml) and [migration plan](../../docs/backend-handoff/INTEGRATION_PLAN.md) for current contract review. The proposal reserves v2 for staged changes. The v1 MSW calls above remain in use. The following earlier proposal is retained for comparison, including its original route version, response examples and field names.
+
 ## Phase 11 compatibility and proposed replacements
 
 **Proposal for review. No approved Django endpoints or backend deployments are included.** The compatibility API above remains active in development. The frontend still uses GET/POST workspace and POST sync. Its newer payload adds installation, terminal, branch, warehouse and shift metadata, immutable sale.snapshot JSON, sku and discount on line records and scoped tender fields. Acknowledgment expects the submitted sale row and original payment rows unchanged, including sequence. A future authoritative allocation must return final IDs and figures alongside the preserved submission and explicitly reconcile differences. Manual cash events currently reside in the shift events JSON. The MSW transaction increments revision and records actor ID. Posted documents, payments and audit records cannot be freely replaced.

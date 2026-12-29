@@ -1,3 +1,4 @@
+import { rowSchema, validateRecords } from '@/types/models'
 import { z } from 'zod'
 import { roles, modules, type User } from '@/constants/access'
 import { resources, type Data } from '@/types/domain'
@@ -14,9 +15,7 @@ const user = z.object({
   name: z.string().min(1),
   permissions: z.array(permission).optional(),
 })
-const row = z
-  .object({ id: z.string().min(1), name: z.string(), date: z.iso.date() })
-  .catchall(z.string())
+const row = rowSchema
 const arrays = z.record(z.enum(resources), z.array(row))
 export function sessionUser(input: unknown): User {
   const parsed = user.safeParse(input)
@@ -28,7 +27,9 @@ export function workspace(input: unknown, previous = -1): Data {
   if (revision < previous) throw Error('Older workspace received. Refresh before editing.')
   const parsed = arrays.safeParse(collections)
   if (!parsed.success) throw Error('Invalid workspace response. No changes applied.')
-  return { ...parsed.data, revision }
+  const data = { ...parsed.data, revision }
+  validateRecords(data)
+  return data
 }
 export function announceRevision() {
   if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return

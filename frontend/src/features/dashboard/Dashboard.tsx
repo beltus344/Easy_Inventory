@@ -1,3 +1,4 @@
+import { mock } from '@/config'
 import { books } from '../accounting/ledger'
 import { valuation } from '../inventory/valuation'
 import { useState } from 'react'
@@ -12,7 +13,7 @@ import { Trends } from '@/components/charts/Trends'
 import { Table, amount } from '@/components/tables/Table'
 import { Button } from '@/components/ui/button'
 import { today, money } from '@/utils/format'
-import { scoped, isSale, total, outstanding, locations, type Row } from '@/types/domain'
+import { scoped, isSale, total, sumsBy, locations, type Row } from '@/types/domain'
 export default function Dashboard() {
   const d = useData(),
     user = useUser(),
@@ -29,13 +30,18 @@ export default function Dashboard() {
   const finance = can(user, 'accounting') ? books(d, location, from, to) : null
   const selling = can(user, 'billing'),
     buying = can(user, 'purchases')
+  const day = today(),
+    paymentsByDocument = sumsBy(d.payments, 'document')
   const kpis: [string, string | number][] = []
   if (selling)
     kpis.push(
-      ["Today's sales", money(total(sales.filter((r) => r.date === today())))],
-      ['This month', money(total(sales.filter((r) => r.date.startsWith(today().slice(0, 7)))))],
+      ["Today's sales", money(total(sales.filter((r) => r.date === day)))],
+      ['This month', money(total(sales.filter((r) => r.date.startsWith(day.slice(0, 7)))))],
       ['Sales in range', money(total(period))],
-      ['Outstanding', money(period.reduce((s, r) => s + outstanding(d, r), 0))],
+      [
+        'Outstanding',
+        money(period.reduce((s, r) => s + Number(r.amount) - (paymentsByDocument.get(r.id) || 0), 0)),
+      ],
     )
   if (buying) kpis.push(['Total purchases', money(total(bills))])
   const summary: [string, string | number][] = [
@@ -54,6 +60,11 @@ export default function Dashboard() {
         name="Dashboard"
         note={'Welcome back, ' + user.name.split(' ')[0] + '. Here’s your business overview.'}
       >
+        {mock && can(user, 'write:settings') && d.settings[0].setup !== 'Complete' && (
+          <Link className="link" to="/settings?setup=1">
+            Set up business
+          </Link>
+        )}
         <Range from={from} to={to} setFrom={start} setTo={end} />
         {can(user, 'pos') && (
           <Button asChild>

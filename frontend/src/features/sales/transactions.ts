@@ -26,6 +26,7 @@ export function buildSale(
   method: string,
   cash: string,
 ): Sale {
+  if (!documents.includes(c.kind)) throw Error('Unknown document type.')
   const t = calculate(d, c)
   if (!sellingSite(d, location) || !c.items.length || t.invalidCoupon)
     throw Error('Check location, items and coupon.')
@@ -52,6 +53,8 @@ export function buildSale(
   if ((method === 'On account' || c.kind.endsWith('note')) && !c.customer)
     throw Error('Select a customer for credit or debit.')
   if (method === 'On account' || c.kind.endsWith('note')) return issue(d, sale, [])
+  if (!['Cash', 'UPI', 'Card', 'Split · Cash + UPI', 'Split · Cash + Card'].includes(method))
+    throw Error('Select a supported tender.')
   const split = method.startsWith('Split'),
     first = split ? paise(cash) : t.amount
   if (split && (first <= 0 || first >= t.amount))
@@ -104,7 +107,8 @@ export function refund(d: Data, r: Row, operator: string, reason = 'Customer ret
     kind: 'Refund',
     original: r.id,
     reason,
-
+    ...(r.discount !== undefined ? { discount: r.discount } : {}),
+    ...(r.taxMode ? { taxMode: r.taxMode } : {}),
     customer: r.customer,
     region: r.region,
     lines: r.lines,

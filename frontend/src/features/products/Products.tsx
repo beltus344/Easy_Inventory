@@ -1,3 +1,4 @@
+import { money } from '@/utils/format'
 import { stocked, archiveWarning } from '../inventory/valuation'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -6,77 +7,22 @@ import { Confirm, Tabs } from '@/components/shared/Common'
 import { field, nameField, pick, type Field } from '@/components/forms/Editor'
 import { amount, Table } from '@/components/tables/Table'
 import { Button } from '@/components/ui/button'
-import { Dialog } from '@/components/ui/dialog'
+import { Import } from './Import'
+import { Labels } from './Labels'
+import { catalogEntry } from './catalog'
+import { previewCsv, header } from './importCsv'
 import { useData, useSave } from '@/hooks/useData'
 import { useSession } from '@/stores/session'
-import { type Row, record, units, locations, change } from '@/types/domain'
-import { paise } from '@/utils/format'
-import { message } from '@/api/interceptors'
+import { type Row, stockByProduct, units, locations, change } from '@/types/domain'
+// Retain the old parser's free-form heading for callers that supply five or six columns.
 export function parseProducts(text: string) {
-  const entries = text.trim().split(/\r?\n/).slice(1)
-  if (!entries.length) throw Error('Include a header and product rows.')
-  return entries.map((line) => {
-    const [name, sku, price, cost, gst, barcode = ''] = line.split(',').map((v) => v.trim())
-    if (
-      !name ||
-      !sku ||
-      !['0', '5', '12', '18', '28'].includes(gst) ||
-      paise(price) < 0 ||
-      paise(cost) < 0
-    )
-      throw Error('Invalid product row: ' + line)
-    return record({
-      name,
-      sku,
-      price: String(paise(price)),
-      cost: String(paise(cost)),
-      gst,
-      barcode,
-      status: 'Active',
-      unit: 'pcs',
-      min: '0',
-    })
-  })
-}
-function Import({ close }: { close: () => void }) {
-  const [text, set] = useState('Name,SKU,Price,Cost,GST,Barcode\n'),
-    save = useSave()
-  return (
-    <Dialog title="Import products" onClose={close}>
-      <form
-        className="stack"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          try {
-            const rows = parseProducts(text)
-            if (await save('Products imported', ...rows.map((r) => change('products', r)))) close()
-          } catch (e) {
-            toast.error(message(e))
-          }
-        }}
-      >
-        <p>
-          Simple CSV with header. Use rupees and avoid embedded commas. GST rates 0, 5, 12, 18 or 28.
-        </p>
-        <input
-          type="file"
-          aria-label="CSV file"
-          accept=".csv"
-          onChange={async (e) => {
-            const f = e.target.files?.[0]
-            if (f) set(await f.text())
-          }}
-        />
-        <textarea
-          aria-label="CSV rows"
-          rows={7}
-          required
-          value={text}
-          onChange={(e) => set(e.target.value)}
-        />
-        <Button>Import</Button>
-      </form>
-    </Dialog>
+  const [, ...lines] = text.trim().split(/\r?\n/)
+  const columns = lines[0]?.split(',').length
+  return previewCsv([header.split(',').slice(0, columns).join(','), ...lines].join('\n'), []).map(
+    ({ row, error }) => {
+      if (!row) throw Error(error)
+      return row
+    },
   )
 }
 export default function Products() {
@@ -85,10 +31,15 @@ export default function Products() {
     location = useSession((s) => s.location)
   const [tab, set] = useState('Active'),
     [show, open] = useState(false)
+  const counts = stockByProduct(d.stock, location)
   const fields: Field[] = [
     nameField,
     field('sku', 'SKU'),
     field('barcode', 'Barcode', undefined, true),
+    field('otherCodes', 'Additional codes (comma separated)', undefined, true),
+    field('mrp', 'MRP (₹)', 'money', true),
+    field('packSize', 'Base units per pack', 'number', true),
+    field('serial', 'Serial number', undefined, true),
     pick(
       'category',
       'Category',
@@ -109,6 +60,7 @@ export default function Products() {
     { ...pick('gst', 'GST rate (%)', ['0', '5', '12', '18', '28']), initial: '5' },
     field('hsn', 'HSN/SAC', undefined, true),
     { ...field('min', 'Minimum stock', 'number'), initial: '5' },
+    field('reorder', 'Reorder level', 'number', true),
     field('variant', 'Variant / size', undefined, true),
     pick('parent', 'Parent product', d.products, true),
     field('batch', 'Batch number', undefined, true),
@@ -141,9 +93,9 @@ export default function Products() {
       ]}
       rows={d.products
         .filter((p) => p.status === tab)
-        .map((p) => ({ ...p, qty: String(units(d, location, p.id)) }))}
+        .map((p) => ({ ...p, qty: String(counts.get(p.id) || 0) }))}
       top={<Tabs value={tab} set={set} values={['Active', 'Archived']} />}
-      prepare={(r) => ({ ...r, status: r.status || 'Active' })}
+      prepare={(r) => catalogEntry(d.products, r)}
       actions={(r) =>
         tab === 'Active' && stocked(d, r.id) ? (
           <Button size="sm" variant="outline" onClick={() => toast.error(archiveWarning)}>
@@ -166,21 +118,38 @@ export default function Products() {
         )
       }
       details={(r: Row) => (
-        <Table
-          title="Stock by location"
-          compact
-          rows={locations(d).map((l) => ({ ...l, qty: String(units(d, l.id, r.id)) }))}
-          cols={[
-            ['name', 'Location'],
-            ['qty', 'Units'],
-          ]}
-        />
+        <>
+          {r.priceHistory && r.priceHistory !== '[]' && (
+            <Table
+              compact
+              title="Previous prices"
+              rows={JSON.parse(r.priceHistory).map((h: Row, i: number) => ({ ...h, id: String(i) }))}
+              cols={[
+                ['at', 'Replaced at (UTC)'],
+                amount('price', 'Selling'),
+                amount('cost', 'Cost'),
+                ['wholesale', 'Wholesale', (h) => (h.wholesale ? money(+h.wholesale) : '—')],
+                ['mrp', 'MRP', (h) => (h.mrp ? money(+h.mrp) : '—')],
+              ]}
+            />
+          )}
+          <Table
+            title="Stock by location"
+            compact
+            rows={locations(d).map((l) => ({ ...l, qty: String(units(d, l.id, r.id)) }))}
+            cols={[
+              ['name', 'Location'],
+              ['qty', 'Units'],
+            ]}
+          />
+        </>
       )}
       extra={
         <>
           <Button variant="outline" onClick={() => open(true)}>
             Import CSV
           </Button>
+          <Labels />
           {show && <Import close={() => open(false)} />}
         </>
       }

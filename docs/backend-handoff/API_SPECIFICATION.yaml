@@ -1,0 +1,5137 @@
+openapi: 3.0.3
+info:
+  title: Easy Inventory integration proposal
+  version: 0.12.0
+  description: >-
+    Self-hosted installation. Only v1 operations labelled MSW are simulated in development. All server
+    behavior and v2 paths are proposed. No deployment.
+servers:
+  - url: /api
+security:
+  - session: []
+paths:
+  /v1/auth/session/:
+    get:
+      x-status: MSW client
+      summary: Read resolved identity and issue CSRF cookie
+      responses:
+        '200':
+          $ref: '#/components/responses/User'
+        '409':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV1AuthSession
+  /v1/auth/login/:
+    post:
+      x-status: MSW client
+      summary: Session action login
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      responses:
+        '200':
+          $ref: '#/components/responses/User'
+        '409':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV1AuthLogin
+  /v1/auth/logout/:
+    post:
+      x-status: MSW client
+      summary: Session action logout
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '409':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutInput'
+      operationId: postV1AuthLogout
+  /v1/auth/forgot/:
+    post:
+      x-status: MSW client
+      summary: Session action forgot
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotInput'
+      responses:
+        '200':
+          $ref: '#/components/responses/ForgotResult'
+        '409':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV1AuthForgot
+  /v1/auth/reset/:
+    post:
+      x-status: MSW client
+      summary: Session action reset
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetInput'
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '409':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV1AuthReset
+  /v1/auth/change/:
+    post:
+      x-status: MSW client
+      summary: Session action change
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeInput'
+      responses:
+        '200':
+          $ref: '#/components/responses/Ok'
+        '409':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV1AuthChange
+  /v1/workspace/:
+    get:
+      x-status: MSW client
+      summary: GET /v1/workspace/
+      responses:
+        '200':
+          $ref: '#/components/responses/Workspace'
+        '409':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV1Workspace
+    post:
+      x-status: MSW client
+      summary: Apply the complete batch at one expected revision
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Batch'
+      responses:
+        '200':
+          $ref: '#/components/responses/Workspace'
+        '409':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV1Workspace
+  /v1/sync/:
+    post:
+      x-status: MSW client
+      summary: Match UUID, sale and initial tenders before queue completion
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Acknowledgment'
+        '409':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV1Sync
+  /v1/{resource}/:
+    get:
+      x-status: MSW fixture
+      summary: GET /v1/{resource}/
+      parameters:
+        - $ref: '#/components/parameters/Resource'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+      responses:
+        '200':
+          $ref: '#/components/responses/MockPage'
+        '409':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV1Resource
+    post:
+      x-status: MSW fixture
+      summary: POST /v1/{resource}/
+      parameters:
+        - $ref: '#/components/parameters/Resource'
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RowInput'
+      responses:
+        '200':
+          $ref: '#/components/responses/Workspace'
+        '409':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV1Resource
+  /v1/{resource}/{id}/:
+    patch:
+      x-status: MSW fixture
+      summary: PATCH /v1/{resource}/{id}/
+      parameters:
+        - $ref: '#/components/parameters/Resource'
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RowInput'
+      responses:
+        '200':
+          $ref: '#/components/responses/Workspace'
+        '409':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: patchV1ResourceId
+    delete:
+      x-status: MSW fixture
+      summary: DELETE /v1/{resource}/{id}/
+      parameters:
+        - $ref: '#/components/parameters/Resource'
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          $ref: '#/components/responses/Workspace'
+        '409':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: deleteV1ResourceId
+    get:
+      x-status: MSW fixture
+      summary: GET /v1/{resource}/{id}/
+      parameters:
+        - $ref: '#/components/parameters/Resource'
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          $ref: '#/components/responses/Row'
+        '409':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV1ResourceId
+  /v2/users/:
+    get:
+      x-status: proposed
+      summary: GET /v2/users/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/MembershipPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Users
+    post:
+      x-status: proposed
+      summary: POST /v2/users/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Membership'
+      responses:
+        '201':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2Users
+  /v2/products/:
+    get:
+      x-status: proposed
+      summary: GET /v2/products/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/ProductPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Products
+    post:
+      x-status: proposed
+      summary: POST /v2/products/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Product'
+      responses:
+        '201':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2Products
+  /v2/categories/:
+    get:
+      x-status: proposed
+      summary: GET /v2/categories/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/CategoryPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Categories
+    post:
+      x-status: proposed
+      summary: POST /v2/categories/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Category'
+      responses:
+        '201':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2Categories
+  /v2/branches/:
+    get:
+      x-status: proposed
+      summary: GET /v2/branches/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/LocationPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Branches
+    post:
+      x-status: proposed
+      summary: POST /v2/branches/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Location'
+      responses:
+        '201':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2Branches
+  /v2/warehouses/:
+    get:
+      x-status: proposed
+      summary: GET /v2/warehouses/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/WarehousePage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Warehouses
+    post:
+      x-status: proposed
+      summary: POST /v2/warehouses/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Warehouse'
+      responses:
+        '201':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2Warehouses
+  /v2/suppliers/:
+    get:
+      x-status: proposed
+      summary: GET /v2/suppliers/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/PartnerPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Suppliers
+    post:
+      x-status: proposed
+      summary: POST /v2/suppliers/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Partner'
+      responses:
+        '201':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2Suppliers
+  /v2/customers/:
+    get:
+      x-status: proposed
+      summary: GET /v2/customers/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/PartnerPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Customers
+    post:
+      x-status: proposed
+      summary: POST /v2/customers/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Partner'
+      responses:
+        '201':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2Customers
+  /v2/purchases/:
+    get:
+      x-status: proposed
+      summary: GET /v2/purchases/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/PurchasePage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Purchases
+    post:
+      x-status: proposed
+      summary: POST /v2/purchases/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Purchase'
+      responses:
+        '201':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2Purchases
+  /v2/employees/:
+    get:
+      x-status: proposed
+      summary: GET /v2/employees/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/EmployeePage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Employees
+    post:
+      x-status: proposed
+      summary: POST /v2/employees/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Employee'
+      responses:
+        '201':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2Employees
+  /v2/attendance/devices/:
+    get:
+      x-status: proposed
+      summary: GET /v2/attendance/devices/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/DevicePage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2AttendanceDevices
+    post:
+      x-status: proposed
+      summary: POST /v2/attendance/devices/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Device'
+      responses:
+        '201':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2AttendanceDevices
+  /v2/returns/:
+    get:
+      x-status: proposed
+      summary: GET /v2/returns/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/ReturnPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Returns
+    post:
+      x-status: proposed
+      summary: POST /v2/returns/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Return'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2Returns
+  /v2/roles/:
+    get:
+      x-status: proposed
+      summary: GET /v2/roles/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/RolePage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Roles
+  /v2/permissions/:
+    get:
+      x-status: proposed
+      summary: GET /v2/permissions/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/PermissionPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Permissions
+  /v2/inventory/balances/:
+    get:
+      x-status: proposed
+      summary: GET /v2/inventory/balances/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/BalancePage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2InventoryBalances
+  /v2/inventory/movements/:
+    get:
+      x-status: proposed
+      summary: GET /v2/inventory/movements/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/MovementPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2InventoryMovements
+  /v2/shifts/:
+    get:
+      x-status: proposed
+      summary: GET /v2/shifts/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/ShiftPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Shifts
+  /v2/payments/:
+    get:
+      x-status: proposed
+      summary: GET /v2/payments/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/LedgerPaymentPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Payments
+  /v2/sales/:
+    get:
+      x-status: proposed
+      summary: GET /v2/sales/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/SalePage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Sales
+  /v2/invoices/:
+    get:
+      x-status: proposed
+      summary: GET /v2/invoices/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/InvoicePage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Invoices
+  /v2/accounting/accounts/:
+    get:
+      x-status: proposed
+      summary: GET /v2/accounting/accounts/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/AccountPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2AccountingAccounts
+  /v2/accounting/ledger/:
+    get:
+      x-status: proposed
+      summary: GET /v2/accounting/ledger/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/LedgerEntryPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2AccountingLedger
+  /v2/accounting/trial-balance/:
+    get:
+      x-status: proposed
+      summary: GET /v2/accounting/trial-balance/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/TrialBalancePage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2AccountingTrialbalance
+  /v2/attendance/:
+    get:
+      x-status: proposed
+      summary: GET /v2/attendance/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/WorkdayPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Attendance
+  /v2/reports/{kind}/:
+    get:
+      x-status: proposed
+      summary: GET /v2/reports/{kind}/
+      parameters:
+        - in: path
+          name: kind
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/ReportResultPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2ReportsKind
+  /v2/audit/:
+    get:
+      x-status: proposed
+      summary: GET /v2/audit/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/AuditEventPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Audit
+  /v2/notifications/:
+    get:
+      x-status: proposed
+      summary: GET /v2/notifications/
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/Location'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/Branch'
+        - $ref: '#/components/parameters/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/NotificationPage'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2Notifications
+  /v2/installation/complete/:
+    post:
+      x-status: proposed
+      summary: POST /v2/installation/complete/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Installation'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2InstallationComplete
+  /v2/roles/{id}/grants/:
+    post:
+      x-status: proposed
+      summary: POST /v2/roles/{id}/grants/
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Grants'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2RolesIdGrants
+  /v2/products/{id}/archive/:
+    post:
+      x-status: proposed
+      summary: POST /v2/products/{id}/archive/
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Decision'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2ProductsIdArchive
+  /v2/inventory/adjustments/:
+    post:
+      x-status: proposed
+      summary: POST /v2/inventory/adjustments/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Adjustment'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2InventoryAdjustments
+  /v2/inventory/transfers/:
+    post:
+      x-status: proposed
+      summary: POST /v2/inventory/transfers/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Transfer'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2InventoryTransfers
+  /v2/inventory/transfers/{id}/approve/:
+    post:
+      x-status: proposed
+      summary: POST /v2/inventory/transfers/{id}/approve/
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Decision'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2InventoryTransfersIdApprove
+  /v2/purchases/{id}/approve/:
+    post:
+      x-status: proposed
+      summary: POST /v2/purchases/{id}/approve/
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Decision'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2PurchasesIdApprove
+  /v2/purchases/{id}/receive/:
+    post:
+      x-status: proposed
+      summary: POST /v2/purchases/{id}/receive/
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Delivery'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2PurchasesIdReceive
+  /v2/purchases/{id}/return/:
+    post:
+      x-status: proposed
+      summary: POST /v2/purchases/{id}/return/
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Return'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2PurchasesIdReturn
+  /v2/pos/checkout/:
+    post:
+      x-status: proposed
+      summary: POST /v2/pos/checkout/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Checkout'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2PosCheckout
+  /v2/shifts/open/:
+    post:
+      x-status: proposed
+      summary: POST /v2/shifts/open/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/OpenShift'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2ShiftsOpen
+  /v2/shifts/{id}/movements/:
+    post:
+      x-status: proposed
+      summary: POST /v2/shifts/{id}/movements/
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/CashEvent'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2ShiftsIdMovements
+  /v2/shifts/{id}/close/:
+    post:
+      x-status: proposed
+      summary: POST /v2/shifts/{id}/close/
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/CloseShift'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2ShiftsIdClose
+  /v2/payments/collect/:
+    post:
+      x-status: proposed
+      summary: POST /v2/payments/collect/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Payment'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2PaymentsCollect
+  /v2/payments/disburse/:
+    post:
+      x-status: proposed
+      summary: POST /v2/payments/disburse/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Payment'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2PaymentsDisburse
+  /v2/invoices/issue/:
+    post:
+      x-status: proposed
+      summary: POST /v2/invoices/issue/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Checkout'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2InvoicesIssue
+  /v2/gst/preview/:
+    post:
+      x-status: proposed
+      summary: POST /v2/gst/preview/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Checkout'
+      responses:
+        '200':
+          $ref: '#/components/responses/TaxSummary'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2GstPreview
+  /v2/accounting/journals/:
+    post:
+      x-status: proposed
+      summary: POST /v2/accounting/journals/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Journal'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2AccountingJournals
+  /v2/attendance/events/:
+    post:
+      x-status: proposed
+      summary: POST /v2/attendance/events/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Attendance'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2AttendanceEvents
+  /v2/notifications/{id}/read/:
+    post:
+      x-status: proposed
+      summary: POST /v2/notifications/{id}/read/
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Decision'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2NotificationsIdRead
+  /v2/sync/:
+    post:
+      x-status: proposed
+      summary: POST /v2/sync/
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncCommand'
+      responses:
+        '200':
+          $ref: '#/components/responses/SyncResult'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: postV2Sync
+  /v2/sync/{commandId}/:
+    get:
+      x-status: proposed
+      summary: GET /v2/sync/{commandId}/
+      parameters:
+        - in: path
+          name: commandId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          $ref: '#/components/responses/SyncResult'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2SyncCommandId
+  /v2/gst/summary/:
+    get:
+      x-status: proposed
+      summary: GET /v2/gst/summary/
+      responses:
+        '200':
+          $ref: '#/components/responses/TaxSummary'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Location'
+      operationId: getV2GstSummary
+  /v2/invoices/{id}/:
+    get:
+      x-status: proposed
+      summary: GET /v2/invoices/{id}/
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          $ref: '#/components/responses/Invoice'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2InvoicesId
+  /v2/products/{id}/:
+    get:
+      x-status: proposed
+      summary: Read products detail
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          $ref: '#/components/responses/ProductDetail'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2ProductsById
+    patch:
+      x-status: proposed
+      summary: Update products under optimistic concurrency
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Product'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: patchV2ProductsById
+  /v2/categories/{id}/:
+    get:
+      x-status: proposed
+      summary: Read categories detail
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          $ref: '#/components/responses/CategoryDetail'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2CategoriesById
+    patch:
+      x-status: proposed
+      summary: Update categories under optimistic concurrency
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Category'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: patchV2CategoriesById
+  /v2/users/{id}/:
+    get:
+      x-status: proposed
+      summary: Read users detail
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          $ref: '#/components/responses/MembershipDetail'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2UsersById
+    patch:
+      x-status: proposed
+      summary: Update users under optimistic concurrency
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Membership'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: patchV2UsersById
+  /v2/branches/{id}/:
+    get:
+      x-status: proposed
+      summary: Read branches detail
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          $ref: '#/components/responses/LocationDetail'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2BranchesById
+    patch:
+      x-status: proposed
+      summary: Update branches under optimistic concurrency
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Location'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: patchV2BranchesById
+  /v2/warehouses/{id}/:
+    get:
+      x-status: proposed
+      summary: Read warehouses detail
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          $ref: '#/components/responses/WarehouseDetail'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2WarehousesById
+    patch:
+      x-status: proposed
+      summary: Update warehouses under optimistic concurrency
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Warehouse'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: patchV2WarehousesById
+  /v2/customers/{id}/:
+    get:
+      x-status: proposed
+      summary: Read customers detail
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          $ref: '#/components/responses/PartnerDetail'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2CustomersById
+    patch:
+      x-status: proposed
+      summary: Update customers under optimistic concurrency
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Partner'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: patchV2CustomersById
+  /v2/suppliers/{id}/:
+    get:
+      x-status: proposed
+      summary: Read suppliers detail
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          $ref: '#/components/responses/PartnerDetail'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2SuppliersById
+    patch:
+      x-status: proposed
+      summary: Update suppliers under optimistic concurrency
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Partner'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: patchV2SuppliersById
+  /v2/employees/{id}/:
+    get:
+      x-status: proposed
+      summary: Read employees detail
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          $ref: '#/components/responses/EmployeeDetail'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2EmployeesById
+    patch:
+      x-status: proposed
+      summary: Update employees under optimistic concurrency
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Employee'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: patchV2EmployeesById
+  /v2/settings/{id}/:
+    get:
+      x-status: proposed
+      summary: Read settings detail
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          $ref: '#/components/responses/TradingSettingsDetail'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2SettingsById
+    patch:
+      x-status: proposed
+      summary: Update settings under optimistic concurrency
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/TradingSettings'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: patchV2SettingsById
+  /v2/attendance/devices/{id}/:
+    get:
+      x-status: proposed
+      summary: Read devices detail
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          $ref: '#/components/responses/DeviceDetail'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: getV2DevicesById
+    patch:
+      x-status: proposed
+      summary: Update devices under optimistic concurrency
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Command'
+                - $ref: '#/components/schemas/Device'
+      responses:
+        '200':
+          $ref: '#/components/responses/Outcome'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        default:
+          $ref: '#/components/responses/Error'
+      operationId: patchV2DevicesById
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: sessionid
+  parameters:
+    Csrf:
+      in: header
+      name: X-CSRFToken
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    Idempotency:
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Resource:
+      in: path
+      name: resource
+      required: true
+      schema:
+        type: string
+        enum:
+          - products
+          - categories
+          - stock
+          - movements
+          - transfers
+          - warehouses
+          - branches
+          - suppliers
+          - customers
+          - purchases
+          - payments
+          - sales
+          - shifts
+          - accounts
+          - entries
+          - employees
+          - devices
+          - attendance
+          - settings
+          - audit
+    Page:
+      in: query
+      name: page
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+    Limit:
+      in: query
+      name: page_size
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+    Sort:
+      in: query
+      name: ordering
+      required: false
+      schema:
+        type: string
+    Search:
+      in: query
+      name: search
+      required: false
+      schema:
+        type: string
+    Location:
+      in: query
+      name: location
+      required: false
+      schema:
+        type: string
+        minLength: 1
+    From:
+      in: query
+      name: from
+      required: false
+      schema:
+        type: string
+        format: date
+    To:
+      in: query
+      name: to
+      required: false
+      schema:
+        type: string
+        format: date
+    Cursor:
+      in: query
+      name: cursor
+      required: false
+      schema:
+        type: string
+        minLength: 1
+    Status:
+      name: status
+      in: query
+      schema:
+        type: string
+    Warehouse:
+      name: warehouse
+      in: query
+      schema:
+        type: string
+    Branch:
+      name: branch
+      in: query
+      schema:
+        type: string
+    Version:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+      description: Current resource entity tag
+  schemas:
+    Error:
+      type: object
+      properties:
+        detail:
+          type: string
+          minLength: 1
+        code:
+          type: string
+        fields:
+          type: object
+          additionalProperties:
+            oneOf:
+              - type: string
+              - type: array
+                items:
+                  type: string
+        requestId:
+          type: string
+      required:
+        - detail
+    Conflict:
+      type: object
+      properties:
+        detail:
+          type: string
+          minLength: 1
+        code:
+          type: string
+          enum:
+            - stale_version
+            - stock_changed
+            - price_changed
+            - duplicate_mismatch
+            - scope_changed
+            - already_posted
+            - period_closed
+            - other_conflict
+        requestId:
+          type: string
+          minLength: 1
+        resourceId:
+          type: string
+        currentVersion:
+          type: integer
+          minimum: 0
+        retryable:
+          type: boolean
+        commandId:
+          type: string
+          format: uuid
+      required:
+        - detail
+        - code
+        - requestId
+        - retryable
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum:
+            - Super Admin
+            - Business Owner
+            - Business Admin
+            - Manager
+            - Accountant
+            - Inventory Manager
+            - Cashier
+            - Employee
+        permissions:
+          type: array
+          items:
+            type: string
+            enum:
+              - dashboard
+              - products
+              - categories
+              - inventory
+              - warehouses
+              - branches
+              - purchases
+              - suppliers
+              - customers
+              - pos
+              - billing
+              - sales
+              - accounting
+              - employees
+              - attendance
+              - reports
+              - settings
+              - me
+              - profile
+              - write:dashboard
+              - write:products
+              - write:categories
+              - write:inventory
+              - write:warehouses
+              - write:branches
+              - write:purchases
+              - write:suppliers
+              - write:customers
+              - write:pos
+              - write:billing
+              - write:sales
+              - write:accounting
+              - write:employees
+              - write:attendance
+              - write:reports
+              - write:settings
+              - write:me
+              - write:profile
+              - override
+      required:
+        - id
+        - name
+        - email
+        - role
+    Ok:
+      type: object
+      properties:
+        ok:
+          type: boolean
+      required:
+        - ok
+    ForgotResult:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        token:
+          type: string
+          description: MSW only. Omit from real responses.
+    Row:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        name:
+          type: string
+        date:
+          type: string
+          format: date
+      required:
+        - id
+        - name
+        - date
+      additionalProperties:
+        type: string
+    ProductRow:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        name:
+          type: string
+        date:
+          type: string
+          format: date
+        sku:
+          type: string
+          minLength: 1
+        price:
+          type: string
+          pattern: ^[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        cost:
+          type: string
+          pattern: ^[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        gst:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          enum:
+            - Active
+            - Archived
+      required:
+        - id
+        - name
+        - date
+        - sku
+        - price
+        - cost
+        - gst
+        - status
+      additionalProperties:
+        type: string
+    BalanceRow:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        name:
+          type: string
+        date:
+          type: string
+          format: date
+        product:
+          type: string
+          minLength: 1
+        location:
+          type: string
+          minLength: 1
+        qty:
+          type: string
+          pattern: ^[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+      required:
+        - id
+        - name
+        - date
+        - product
+        - location
+        - qty
+      additionalProperties:
+        type: string
+    SaleRow:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        name:
+          type: string
+        date:
+          type: string
+          format: date
+        kind:
+          type: string
+          minLength: 1
+        location:
+          type: string
+          minLength: 1
+        amount:
+          type: string
+          pattern: ^-?[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        cost:
+          type: string
+          pattern: ^-?[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        tax:
+          type: string
+          pattern: ^-?[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        lines:
+          type: string
+          minLength: 1
+          description: Serialized array of frozen checkout lines with integer paise.
+      required:
+        - id
+        - name
+        - date
+        - kind
+        - location
+        - amount
+        - cost
+        - tax
+        - lines
+      additionalProperties:
+        type: string
+    PaymentRow:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        name:
+          type: string
+        date:
+          type: string
+          format: date
+        location:
+          type: string
+          minLength: 1
+        method:
+          type: string
+          minLength: 1
+        document:
+          type: string
+          minLength: 1
+        amount:
+          type: string
+          pattern: ^-?[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+      required:
+        - id
+        - name
+        - date
+        - location
+        - method
+        - document
+        - amount
+      additionalProperties:
+        type: string
+    Workspace:
+      type: object
+      properties:
+        revision:
+          type: integer
+          minimum: 0
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductRow'
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        stock:
+          type: array
+          items:
+            $ref: '#/components/schemas/BalanceRow'
+        movements:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        transfers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        warehouses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        suppliers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        customers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        purchases:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentRow'
+        sales:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleRow'
+        shifts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        employees:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        devices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        attendance:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        settings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+        audit:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+      required:
+        - revision
+        - products
+        - categories
+        - stock
+        - movements
+        - transfers
+        - warehouses
+        - branches
+        - suppliers
+        - customers
+        - purchases
+        - payments
+        - sales
+        - shifts
+        - accounts
+        - entries
+        - employees
+        - devices
+        - attendance
+        - settings
+        - audit
+    Batch:
+      type: object
+      properties:
+        revision:
+          type: integer
+          minimum: 0
+        action:
+          type: string
+          minLength: 1
+        changes:
+          type: array
+          items:
+            type: object
+            properties:
+              resource:
+                type: string
+                enum:
+                  - products
+                  - categories
+                  - stock
+                  - movements
+                  - transfers
+                  - warehouses
+                  - branches
+                  - suppliers
+                  - customers
+                  - purchases
+                  - payments
+                  - sales
+                  - shifts
+                  - accounts
+                  - entries
+                  - employees
+                  - devices
+                  - attendance
+                  - settings
+                  - audit
+              row:
+                $ref: '#/components/schemas/Row'
+              remove:
+                type: boolean
+            required:
+              - resource
+              - row
+          minItems: 1
+      required:
+        - revision
+        - action
+        - changes
+    SyncRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        installation:
+          type: string
+          minLength: 1
+        terminal:
+          type: string
+          minLength: 1
+        branch:
+          type: string
+        warehouse:
+          type: string
+        shift:
+          type: string
+        sale:
+          $ref: '#/components/schemas/SaleRow'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentRow'
+      required:
+        - id
+        - installation
+        - terminal
+        - branch
+        - warehouse
+        - shift
+        - sale
+        - payments
+    Acknowledgment:
+      type: object
+      properties:
+        accepted:
+          type: string
+          format: uuid
+        workspace:
+          $ref: '#/components/schemas/Workspace'
+      required:
+        - accepted
+        - workspace
+    MockPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Row'
+      required:
+        - count
+        - results
+    RowInput:
+      type: object
+      additionalProperties:
+        type: string
+    Scope:
+      type: object
+      properties:
+        branch:
+          type: string
+          minLength: 1
+        warehouse:
+          type: string
+          minLength: 1
+        terminal:
+          type: string
+          minLength: 1
+      required:
+        - branch
+        - terminal
+    Entity:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        version:
+          type: integer
+          minimum: 0
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - version
+    Outcome:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        resourceId:
+          type: string
+          minLength: 1
+        version:
+          type: integer
+          minimum: 0
+        postedAt:
+          type: string
+          format: date-time
+        invoiceId:
+          type: string
+          minLength: 1
+        number:
+          type: string
+          minLength: 1
+        paymentIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        movementIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        journalId:
+          type: string
+          minLength: 1
+        balance:
+          type: string
+          pattern: ^-?[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        expectedCash:
+          type: string
+          pattern: ^-?[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        variance:
+          type: string
+          pattern: ^-?[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        status:
+          type: string
+          enum:
+            - posted
+            - saved
+        auditId:
+          type: string
+      required:
+        - commandId
+        - resourceId
+        - version
+        - postedAt
+        - status
+        - auditId
+    Product:
+      type: object
+      properties:
+        sku:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        unit:
+          type: string
+          minLength: 1
+        barcodes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          uniqueItems: true
+        price:
+          type: string
+          pattern: ^[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        cost:
+          type: string
+          pattern: ^[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        gst:
+          type: string
+        category:
+          type: string
+        parent:
+          type: string
+        variant:
+          type: string
+        hsn:
+          type: string
+        mrp:
+          type: string
+        wholesale:
+          type: string
+        serial:
+          type: string
+        batch:
+          type: string
+        expiry:
+          type: string
+      required:
+        - sku
+        - name
+        - price
+        - cost
+        - unit
+        - gst
+    Location:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        city:
+          type: string
+          minLength: 1
+        state:
+          type: string
+          minLength: 1
+        branch:
+          type: string
+          minLength: 1
+        address:
+          type: string
+        gstin:
+          type: string
+      required:
+        - name
+        - city
+        - state
+    Partner:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        phone:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+        address:
+          type: string
+        gstin:
+          type: string
+        pricing:
+          type: string
+        discount:
+          type: string
+      required:
+        - name
+        - phone
+    Installation:
+      type: object
+      properties:
+        legalName:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        businessType:
+          type: string
+          minLength: 1
+        address:
+          type: string
+          minLength: 1
+        phone:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+        registration:
+          type: string
+          minLength: 1
+        gstin:
+          type: string
+        state:
+          type: string
+          minLength: 1
+        yearStart:
+          type: string
+          format: date
+        currency:
+          type: string
+          enum:
+            - INR
+        zone:
+          type: string
+          enum:
+            - Asia/Kolkata
+        branch:
+          $ref: '#/components/schemas/Location'
+        warehouse:
+          $ref: '#/components/schemas/Location'
+        terminalName:
+          type: string
+          minLength: 1
+        owner:
+          type: object
+          properties:
+            name:
+              type: string
+              minLength: 1
+            email:
+              type: string
+              format: email
+          required:
+            - name
+            - email
+        payment:
+          type: string
+          minLength: 1
+        thermal:
+          type: string
+          enum:
+            - 58mm
+            - 80mm
+        paper:
+          type: string
+          enum:
+            - A4
+            - A5
+        logoId:
+          type: string
+      required:
+        - legalName
+        - name
+        - branch
+        - warehouse
+        - owner
+        - terminalName
+        - currency
+        - zone
+        - yearStart
+        - registration
+        - address
+        - state
+        - phone
+        - email
+        - payment
+        - thermal
+        - paper
+        - businessType
+    Tender:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        method:
+          type: string
+          enum:
+            - Cash
+            - UPI
+            - Card
+            - Bank
+        amount:
+          type: string
+          pattern: ^[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        reference:
+          type: string
+      required:
+        - id
+        - method
+        - amount
+    Line:
+      type: object
+      properties:
+        product:
+          type: string
+          minLength: 1
+        productVersion:
+          type: integer
+          minimum: 0
+        quantity:
+          type: integer
+          minimum: 1
+        expectedPrice:
+          type: string
+          pattern: ^[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        override:
+          type: string
+          pattern: ^[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        discountPercent:
+          type: string
+        lot:
+          type: string
+          minLength: 1
+        serial:
+          type: string
+          minLength: 1
+        gst:
+          type: string
+      required:
+        - product
+        - productVersion
+        - quantity
+        - expectedPrice
+    Checkout:
+      type: object
+      properties:
+        cartId:
+          type: string
+          format: uuid
+        scope:
+          $ref: '#/components/schemas/Scope'
+        shift:
+          type: string
+          minLength: 1
+        kind:
+          type: string
+          enum:
+            - GST invoice
+            - Normal invoice
+            - Sales receipt
+            - Quotation
+            - Proforma invoice
+            - Credit note
+            - Debit note
+        customer:
+          type: string
+          minLength: 1
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/Line'
+          minItems: 1
+        taxMode:
+          type: string
+          enum:
+            - Inclusive
+            - Exclusive
+        region:
+          type: string
+          enum:
+            - Local
+            - Interstate
+        coupon:
+          type: string
+        discountPercent:
+          type: string
+        tenders:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tender'
+        onAccount:
+          type: boolean
+      required:
+        - cartId
+        - scope
+        - kind
+        - lines
+        - taxMode
+        - region
+        - tenders
+        - onAccount
+    Invoice:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        version:
+          type: integer
+          minimum: 0
+        number:
+          type: string
+          minLength: 1
+        issuedAt:
+          type: string
+          format: date-time
+        currency:
+          type: string
+          enum:
+            - INR
+        seller:
+          $ref: '#/components/schemas/Location'
+        customer:
+          $ref: '#/components/schemas/Partner'
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              product:
+                type: string
+                minLength: 1
+              name:
+                type: string
+                minLength: 1
+              quantity:
+                type: integer
+                minimum: 1
+              rate:
+                type: string
+                pattern: ^[0-9]+$
+                description: INR paise, integer string within the JS safe integer range
+              tax:
+                type: string
+                pattern: ^-?[0-9]+$
+                description: INR paise, integer string within the JS safe integer range
+              discount:
+                type: string
+                pattern: ^[0-9]+$
+                description: INR paise, integer string within the JS safe integer range
+              amount:
+                type: string
+                pattern: ^-?[0-9]+$
+                description: INR paise, integer string within the JS safe integer range
+            required:
+              - product
+              - name
+              - quantity
+              - rate
+              - tax
+              - discount
+              - amount
+          minItems: 1
+        total:
+          type: string
+          pattern: ^-?[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        tax:
+          type: string
+          pattern: ^-?[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        balanceAtIssue:
+          type: string
+          pattern: ^-?[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tender'
+      required:
+        - id
+        - version
+        - number
+        - issuedAt
+        - currency
+        - seller
+        - lines
+        - total
+        - tax
+        - balanceAtIssue
+        - payments
+    Payment:
+      type: object
+      properties:
+        scope:
+          $ref: '#/components/schemas/Scope'
+        document:
+          type: string
+          minLength: 1
+        version:
+          type: integer
+          minimum: 0
+        tender:
+          $ref: '#/components/schemas/Tender'
+        drawer:
+          type: string
+          enum:
+            - shift
+            - outside
+        shift:
+          type: string
+          minLength: 1
+      required:
+        - scope
+        - document
+        - version
+        - tender
+        - drawer
+    Purchase:
+      type: object
+      properties:
+        supplier:
+          type: string
+          minLength: 1
+        reference:
+          type: string
+          minLength: 1
+        scope:
+          $ref: '#/components/schemas/Scope'
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              product:
+                type: string
+                minLength: 1
+              quantity:
+                type: integer
+                minimum: 1
+              cost:
+                type: string
+                pattern: ^[0-9]+$
+                description: INR paise, integer string within the JS safe integer range
+              gst:
+                type: string
+                minLength: 1
+              discountPercent:
+                type: string
+            required:
+              - product
+              - quantity
+              - cost
+              - gst
+          minItems: 1
+      required:
+        - supplier
+        - reference
+        - scope
+        - lines
+    Delivery:
+      type: object
+      properties:
+        scope:
+          $ref: '#/components/schemas/Scope'
+        reference:
+          type: string
+          minLength: 1
+        version:
+          type: integer
+          minimum: 0
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              lineId:
+                type: string
+                minLength: 1
+              quantity:
+                type: integer
+                minimum: 1
+              batch:
+                type: string
+              expiry:
+                type: string
+                format: date
+            required:
+              - lineId
+              - quantity
+          minItems: 1
+      required:
+        - scope
+        - reference
+        - version
+        - lines
+    Return:
+      type: object
+      properties:
+        scope:
+          $ref: '#/components/schemas/Scope'
+        original:
+          type: string
+          minLength: 1
+        version:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+          minLength: 1
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              lineId:
+                type: string
+                minLength: 1
+              quantity:
+                type: integer
+                minimum: 1
+              disposition:
+                type: string
+                minLength: 1
+            required:
+              - lineId
+              - quantity
+              - disposition
+          minItems: 1
+        proposedAllocations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tender'
+      required:
+        - scope
+        - original
+        - version
+        - reason
+        - lines
+    Adjustment:
+      type: object
+      properties:
+        scope:
+          $ref: '#/components/schemas/Scope'
+        product:
+          type: string
+          minLength: 1
+        version:
+          type: integer
+          minimum: 0
+        finalQuantity:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+          minLength: 1
+      required:
+        - scope
+        - product
+        - version
+        - finalQuantity
+        - reason
+    Transfer:
+      type: object
+      properties:
+        scope:
+          $ref: '#/components/schemas/Scope'
+        destination:
+          type: string
+          minLength: 1
+        product:
+          type: string
+          minLength: 1
+        version:
+          type: integer
+          minimum: 0
+        quantity:
+          type: integer
+          minimum: 1
+      required:
+        - scope
+        - destination
+        - product
+        - version
+        - quantity
+    Decision:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 0
+        reason:
+          type: string
+          minLength: 1
+      required:
+        - version
+        - reason
+    OpenShift:
+      type: object
+      properties:
+        scope:
+          $ref: '#/components/schemas/Scope'
+        opening:
+          type: string
+          pattern: ^[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+      required:
+        - scope
+        - opening
+    CloseShift:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 0
+        count:
+          type: string
+          pattern: ^[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+      required:
+        - version
+        - count
+    CashEvent:
+      type: object
+      properties:
+        kind:
+          type: string
+          minLength: 1
+        amount:
+          type: string
+          pattern: ^[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        reason:
+          type: string
+          minLength: 1
+        version:
+          type: integer
+          minimum: 0
+      required:
+        - kind
+        - amount
+        - reason
+        - version
+    Journal:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        scope:
+          $ref: '#/components/schemas/Scope'
+        reason:
+          type: string
+          minLength: 1
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              account:
+                type: string
+                minLength: 1
+              side:
+                type: string
+                enum:
+                  - debit
+                  - credit
+              amount:
+                type: string
+                pattern: ^[0-9]+$
+                description: INR paise, integer string within the JS safe integer range
+            required:
+              - account
+              - side
+              - amount
+          minItems: 1
+      required:
+        - date
+        - scope
+        - reason
+        - lines
+    Employee:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+        department:
+          type: string
+        designation:
+          type: string
+        branch:
+          type: string
+          minLength: 1
+        device:
+          type: string
+      required:
+        - name
+        - email
+        - branch
+    Attendance:
+      type: object
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        employee:
+          type: string
+          minLength: 1
+        device:
+          type: string
+          minLength: 1
+        source:
+          type: string
+          minLength: 1
+        at:
+          type: string
+          format: date-time
+        scope:
+          $ref: '#/components/schemas/Scope'
+      required:
+        - eventId
+        - employee
+        - source
+        - at
+        - scope
+    Device:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        serial:
+          type: string
+          minLength: 1
+        location:
+          type: string
+          minLength: 1
+      required:
+        - name
+        - serial
+        - location
+    Grants:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 0
+        permissions:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        branches:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        warehouses:
+          type: array
+          items:
+            type: string
+            minLength: 1
+      required:
+        - version
+        - permissions
+        - branches
+        - warehouses
+    Membership:
+      type: object
+      properties:
+        employee:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          minLength: 1
+        branches:
+          type: array
+          items:
+            type: string
+            minLength: 1
+      required:
+        - employee
+        - email
+        - role
+        - branches
+    TaxSummary:
+      type: object
+      properties:
+        taxable:
+          type: string
+          pattern: ^-?[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        cgst:
+          type: string
+          pattern: ^-?[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        sgst:
+          type: string
+          pattern: ^-?[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        igst:
+          type: string
+          pattern: ^-?[0-9]+$
+          description: INR paise, integer string within the JS safe integer range
+        warnings:
+          type: array
+          items:
+            type: string
+      required:
+        - taxable
+        - cgst
+        - sgst
+        - igst
+        - warnings
+    SyncCommand:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        installation:
+          type: string
+          minLength: 1
+        operator:
+          type: string
+          minLength: 1
+        created:
+          type: string
+          format: date-time
+        checkout:
+          $ref: '#/components/schemas/Checkout'
+        frozen:
+          $ref: '#/components/schemas/SyncRequest'
+      required:
+        - id
+        - installation
+        - operator
+        - created
+        - checkout
+        - frozen
+    SyncResult:
+      type: object
+      properties:
+        accepted:
+          type: string
+          format: uuid
+        echo:
+          $ref: '#/components/schemas/SyncRequest'
+        outcome:
+          $ref: '#/components/schemas/Outcome'
+      required:
+        - accepted
+        - echo
+        - outcome
+    LoginInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          writeOnly: true
+        old:
+          type: string
+          format: password
+          writeOnly: true
+        token:
+          type: string
+          writeOnly: true
+        remember:
+          type: boolean
+      required:
+        - email
+        - password
+    LogoutInput:
+      type: object
+      properties: {}
+    ForgotInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          writeOnly: true
+        old:
+          type: string
+          format: password
+          writeOnly: true
+        token:
+          type: string
+          writeOnly: true
+        remember:
+          type: boolean
+      required:
+        - email
+    ResetInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          writeOnly: true
+        old:
+          type: string
+          format: password
+          writeOnly: true
+        token:
+          type: string
+          writeOnly: true
+        remember:
+          type: boolean
+      required:
+        - email
+        - token
+        - password
+    ChangeInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          writeOnly: true
+        old:
+          type: string
+          format: password
+          writeOnly: true
+        token:
+          type: string
+          writeOnly: true
+        remember:
+          type: boolean
+      required:
+        - old
+        - password
+    Category:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        kind:
+          type: string
+          enum:
+            - Category
+            - Subcategory
+        parent:
+          type: string
+          minLength: 1
+      required:
+        - name
+        - kind
+    MembershipPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Membership'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    ProductPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Product'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    CategoryPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Category'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    LocationPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Location'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    PartnerPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Partner'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    PurchasePage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Purchase'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    EmployeePage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Employee'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    DevicePage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Device'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    ReturnPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Return'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    InvoicePage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invoice'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    Role:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+      required:
+        - name
+    RolePage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Role'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    Permission:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+      required:
+        - name
+    PermissionPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Permission'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    Balance:
+      type: object
+      properties:
+        location:
+          type: string
+          minLength: 1
+        product:
+          type: string
+          minLength: 1
+        quantity:
+          type: integer
+          minimum: 0
+      required:
+        - location
+        - product
+        - quantity
+    BalancePage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Balance'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    Movement:
+      type: object
+      properties:
+        location:
+          type: string
+          minLength: 1
+        product:
+          type: string
+          minLength: 1
+        delta:
+          type: integer
+        balance:
+          type: integer
+        occurred:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 1
+      required:
+        - location
+        - product
+        - delta
+        - balance
+        - occurred
+        - reason
+    MovementPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Movement'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    Shift:
+      type: object
+      properties:
+        operator:
+          type: string
+          minLength: 1
+        location:
+          type: string
+          minLength: 1
+        terminal:
+          type: string
+          minLength: 1
+        opening:
+          type: string
+          pattern: ^-?[0-9]+$
+        status:
+          type: string
+          minLength: 1
+      required:
+        - operator
+        - location
+        - terminal
+        - opening
+        - status
+    ShiftPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Shift'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    LedgerPayment:
+      type: object
+      properties:
+        document:
+          type: string
+          minLength: 1
+        method:
+          type: string
+          minLength: 1
+        amount:
+          type: string
+          pattern: ^-?[0-9]+$
+        location:
+          type: string
+          minLength: 1
+        posted:
+          type: string
+          format: date-time
+      required:
+        - document
+        - method
+        - amount
+        - location
+        - posted
+    LedgerPaymentPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/LedgerPayment'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    Sale:
+      type: object
+      properties:
+        kind:
+          type: string
+          minLength: 1
+        location:
+          type: string
+          minLength: 1
+        amount:
+          type: string
+          pattern: ^-?[0-9]+$
+        tax:
+          type: string
+          pattern: ^-?[0-9]+$
+        date:
+          type: string
+          format: date
+      required:
+        - kind
+        - location
+        - amount
+        - tax
+        - date
+    SalePage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Sale'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    Account:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        kind:
+          type: string
+          minLength: 1
+      required:
+        - name
+        - kind
+    AccountPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Account'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    LedgerEntry:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        debit:
+          type: string
+          minLength: 1
+        credit:
+          type: string
+          minLength: 1
+        amount:
+          type: string
+          pattern: ^-?[0-9]+$
+        reference:
+          type: string
+          minLength: 1
+      required:
+        - date
+        - debit
+        - credit
+        - amount
+        - reference
+    LedgerEntryPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/LedgerEntry'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    TrialBalance:
+      type: object
+      properties:
+        account:
+          type: string
+          minLength: 1
+        debit:
+          type: string
+          pattern: ^-?[0-9]+$
+        credit:
+          type: string
+          pattern: ^-?[0-9]+$
+      required:
+        - account
+        - debit
+        - credit
+    TrialBalancePage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/TrialBalance'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    Workday:
+      type: object
+      properties:
+        employee:
+          type: string
+          minLength: 1
+        date:
+          type: string
+          format: date
+        start:
+          type: string
+          format: date-time
+        status:
+          type: string
+          minLength: 1
+      required:
+        - employee
+        - date
+        - start
+        - status
+    WorkdayPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Workday'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    ReportResult:
+      type: object
+      properties:
+        asOf:
+          type: string
+          format: date-time
+        values:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+        - asOf
+        - values
+    ReportResultPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/ReportResult'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    AuditEvent:
+      type: object
+      properties:
+        actor:
+          type: string
+          minLength: 1
+        action:
+          type: string
+          minLength: 1
+        record:
+          type: string
+          minLength: 1
+        at:
+          type: string
+          format: date-time
+        requestId:
+          type: string
+          minLength: 1
+      required:
+        - actor
+        - action
+        - record
+        - at
+        - requestId
+    AuditEventPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/AuditEvent'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    Notification:
+      type: object
+      properties:
+        message:
+          type: string
+          minLength: 1
+        created:
+          type: string
+          format: date-time
+        read:
+          type: boolean
+      required:
+        - message
+        - created
+        - read
+    NotificationPage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Entity'
+              - $ref: '#/components/schemas/Notification'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    ProductDetail:
+      allOf:
+        - $ref: '#/components/schemas/Entity'
+        - $ref: '#/components/schemas/Product'
+    Command:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+      required:
+        - commandId
+      description: Matches the Idempotency-Key header. Authenticate and scope every replay.
+    TradingSettings:
+      type: object
+      properties:
+        name:
+          type: string
+        legalName:
+          type: string
+        footer:
+          type: string
+        thermal:
+          type: string
+          enum:
+            - 58mm
+            - 80mm
+        paper:
+          type: string
+          enum:
+            - A4
+            - A5
+        taxMode:
+          type: string
+          enum:
+            - Inclusive
+            - Exclusive
+        prefix:
+          type: string
+      required:
+        - name
+        - taxMode
+        - prefix
+    Warehouse:
+      allOf:
+        - $ref: '#/components/schemas/Location'
+        - type: object
+          properties:
+            branch:
+              type: string
+              minLength: 1
+          required:
+            - branch
+    CategoryDetail:
+      allOf:
+        - $ref: '#/components/schemas/Entity'
+        - $ref: '#/components/schemas/Category'
+    MembershipDetail:
+      allOf:
+        - $ref: '#/components/schemas/Entity'
+        - $ref: '#/components/schemas/Membership'
+    LocationDetail:
+      allOf:
+        - $ref: '#/components/schemas/Entity'
+        - $ref: '#/components/schemas/Location'
+    WarehouseDetail:
+      allOf:
+        - $ref: '#/components/schemas/Entity'
+        - $ref: '#/components/schemas/Warehouse'
+    WarehousePage:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/WarehouseDetail'
+        nextCursor:
+          type: string
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+      required:
+        - count
+        - results
+    PartnerDetail:
+      allOf:
+        - $ref: '#/components/schemas/Entity'
+        - $ref: '#/components/schemas/Partner'
+    EmployeeDetail:
+      allOf:
+        - $ref: '#/components/schemas/Entity'
+        - $ref: '#/components/schemas/Employee'
+    TradingSettingsDetail:
+      allOf:
+        - $ref: '#/components/schemas/Entity'
+        - $ref: '#/components/schemas/TradingSettings'
+    DeviceDetail:
+      allOf:
+        - $ref: '#/components/schemas/Entity'
+        - $ref: '#/components/schemas/Device'
+  responses:
+    User:
+      description: User
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/User'
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Ok:
+      description: Ok
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Ok'
+    ForgotResult:
+      description: ForgotResult
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ForgotResult'
+    Workspace:
+      description: Workspace
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Workspace'
+    Acknowledgment:
+      description: Acknowledgment
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Acknowledgment'
+    MockPage:
+      description: MockPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MockPage'
+    Row:
+      description: Row
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Row'
+    MembershipPage:
+      description: MembershipPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MembershipPage'
+    Conflict:
+      description: Conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Conflict'
+    Outcome:
+      description: Outcome
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Outcome'
+    ProductPage:
+      description: ProductPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProductPage'
+    CategoryPage:
+      description: CategoryPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CategoryPage'
+    LocationPage:
+      description: LocationPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LocationPage'
+    PartnerPage:
+      description: PartnerPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PartnerPage'
+    PurchasePage:
+      description: PurchasePage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PurchasePage'
+    EmployeePage:
+      description: EmployeePage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/EmployeePage'
+    DevicePage:
+      description: DevicePage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DevicePage'
+    ReturnPage:
+      description: ReturnPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ReturnPage'
+    RolePage:
+      description: RolePage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RolePage'
+    PermissionPage:
+      description: PermissionPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PermissionPage'
+    BalancePage:
+      description: BalancePage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/BalancePage'
+    MovementPage:
+      description: MovementPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MovementPage'
+    ShiftPage:
+      description: ShiftPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ShiftPage'
+    LedgerPaymentPage:
+      description: LedgerPaymentPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LedgerPaymentPage'
+    SalePage:
+      description: SalePage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SalePage'
+    InvoicePage:
+      description: InvoicePage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/InvoicePage'
+    AccountPage:
+      description: AccountPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AccountPage'
+    LedgerEntryPage:
+      description: LedgerEntryPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LedgerEntryPage'
+    TrialBalancePage:
+      description: TrialBalancePage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TrialBalancePage'
+    WorkdayPage:
+      description: WorkdayPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/WorkdayPage'
+    ReportResultPage:
+      description: ReportResultPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ReportResultPage'
+    AuditEventPage:
+      description: AuditEventPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AuditEventPage'
+    NotificationPage:
+      description: NotificationPage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/NotificationPage'
+    TaxSummary:
+      description: TaxSummary
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TaxSummary'
+    SyncResult:
+      description: SyncResult
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SyncResult'
+    Invoice:
+      description: Invoice
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Invoice'
+    ProductDetail:
+      description: Product
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProductDetail'
+    CategoryDetail:
+      description: CategoryDetail
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CategoryDetail'
+    MembershipDetail:
+      description: MembershipDetail
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MembershipDetail'
+    LocationDetail:
+      description: LocationDetail
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LocationDetail'
+    WarehousePage:
+      description: WarehousePage
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/WarehousePage'
+    WarehouseDetail:
+      description: WarehouseDetail
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/WarehouseDetail'
+    PartnerDetail:
+      description: PartnerDetail
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PartnerDetail'
+    EmployeeDetail:
+      description: EmployeeDetail
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/EmployeeDetail'
+    TradingSettingsDetail:
+      description: TradingSettingsDetail
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TradingSettingsDetail'
+    DeviceDetail:
+      description: DeviceDetail
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DeviceDetail'

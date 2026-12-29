@@ -6,7 +6,7 @@ A self-hosted, frontend-only React application for Indian businesses. The develo
 
 ## Local setup
 
-Run these commands in the directory containing this README. Use Node 22.13+ on the 22.x line or Node 24+. The verification environment used Node 26 and npm 12. No Docker, secrets or remote services are required.
+Run these commands in the directory containing this README. Use Node 26.15.1 LTS with npm 11.21.3 (bundled). The root `.nvmrc` pins the tested patch. Supported build tools are Node 26.15.1 or later on 26.x and npm 11.21.3 or later on 11.x or 12.x. No Docker, secrets or remote services are required.
 
 ```sh
 npm ci
@@ -29,16 +29,19 @@ Visit the URL printed by Vite. Choose a development role under the sign-in form 
 ## Try the workflows
 
 - Sign in as Super Admin for the full workspace. Use the header location filter, Ctrl/⌘ K for search, and the account menu to sign out. The placeholder cube can be replaced in public/icon.svg. Run `node scripts/icons.mjs` with Chrome installed to regenerate PWA icons. Receipt branding comes from Settings → Business.
-- Create products and record opening stock in Inventory. For distinct variants or lots create separate SKUs with the parent product, variant, batch and expiry fields. The import form accepts a simple CSV with a header and columns Name, SKU, Price, Cost, GST, Barcode, in that order. Use decimal rupees without grouping or embedded commas. The table export is a display report with the visible columns.
-- Receive a purchase order to post its units. Pay a supplier in Purchases or open a partner's details to settle a balance. Purchase documents support a single SKU per entry. Returns reverse the whole document.
-- Choose a branch, open a cashier shift and enter opening cash. The register pins the selected site for the session. With no previous selection it starts at the first branch. Confirm the visible selling site before checkout. Press F2 to search, scan `8901234567100` or select a tile. Enter the sample coupon `SAVE10`, press F4, then record a simulated payment. Use Billing → Create invoice for estimates, credit or debit notes and invoices without the shift requirement. Cash outside a matching open drawer is marked separately. Cash movement records require an amount and reason. Reprints use frozen issue details and provisional references.
+- In the demo choose **Set up business** on Dashboard or Settings using a settings writer. Review legal and display identity, optional logo, contact details, GST, fiscal year, first sites, terminal, documents, simulated payment and proposed owner. This private wizard retains existing records. Only the future backend can create the owner or authorize installation.
+- Use distinct SKUs for variants and lots. Enter additional codes separated by commas. A gram-based SKU uses unit `g` and a per-gram price in rupees. Enter POS weight in kg to three decimals. Pack size adds whole base units. Set an optional reorder level at or above minimum stock. Details show previous prices after edits.
+- In Products → Import CSV, download the template. Enter Name, SKU, Price, Cost, GST, Barcode and Quantity in order. The last two columns may be dropped from the right. Use plain decimal rupees, integer units, one product per line, and double quotes around names with commas. Limits are 500 rows and 1 MB per uploaded file. Preview every row, fix errors, select an opening location for stock and confirm once. Table exports are display reports. Partner details also export statements in paise.
+- Products → Barcode labels prints existing identifiers as internal Code 39 on A4. Select a product, code, quantity and dimensions, add up to 100 labels, review and print at actual size. No EAN or UPC is generated. Test paper and scanning before operational use.
+- Approve an order or use the combined approval and receiving action. Receive within the remaining quantity. Each partial receipt posts a separate simulated invoice. Pay a supplier in Purchases or open a partner's details to settle a balance. Purchase documents support a single SKU per entry. Returns reverse the whole document.
+- Choose a branch, open a cashier shift and enter opening cash. The register pins the selected site for the session. With no previous selection it starts at the configured initial branch or the first available branch. Confirm the visible selling site before checkout. Press F2 to search, scan `8901234567100` or select a tile. Enter the sample coupon `SAVE10`, press F4, then record a simulated payment. Use Billing → Create invoice for estimates, credit or debit notes and invoices without the shift requirement. Cash outside a matching open drawer is marked separately. Cash movement records require an amount and reason. Reprints use frozen issue details and provisional references.
 - Use print preview to select 58 mm, 80 mm, A4 or A5. Match thermal paper width in the operating system print dialog. Hardware controls in Settings are local simulators. Keyboard-wedge scanning accepts text and the configured Enter or Tab suffix.
 - Assign a device in Employees after adding it under Attendance → Devices. The simulated scan button records check-in and check-out. Employees have access to their own workday. Attendance uses a single same-day shift and a fixed 09:00–18:00 IST schedule.
 - Reports follow the location in the header. Stock valuation and warehouse reports are current snapshots. Enter a date interval for period reports. Accounting uses illustrative double-entry postings and excludes opening balances. Do not use these figures or illustrative GST documents for filing.
 
 ## Offline behavior
 
-Development uses the MSW worker. The production PWA precaches the application shell on the first successful online visit. Use separate origins for the two workers. The browser's install control is available on supported secure origins. The update prompt is deferred on transaction screens and when a local cart has items.
+Development uses the MSW worker. The production PWA precaches the application shell on the first successful online visit. Use separate origins for the two workers. The browser's install control is available on supported secure origins. The update prompt is deferred on transaction screens and while any local cart, held cart or pending sale needs attention.
 
 Start a session and shift while connected. The loaded application can take sales offline. Refreshing or reopening the app requires online session verification before protected data is visible. A cached shell never authorizes a user. Browser storage contains local business data. Use managed terminals and do not clear site data, change origins or reset the browser profile with unsynced work.
 
@@ -74,6 +77,8 @@ For local overrides, copy `.env.example` to `.env.development.local` and restart
 |VITE_DEFAULT_TIMEZONE|Asia/Kolkata, business dates and attendance times|
 
 ## Verification
+
+See [Phase 12 acceptance](docs/phase-12/FRONTEND_ACCEPTANCE_REPORT.md), the [isolated benchmark](docs/phase-12/PERFORMANCE_REPORT.md) and [API verification](../docs/backend-handoff/INTEGRATION_PLAN.md#contract-verification).
 
 ```sh
 npm run check

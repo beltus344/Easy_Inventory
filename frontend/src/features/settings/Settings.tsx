@@ -1,3 +1,4 @@
+import { Setup } from './Setup'
 import { AuditLog } from './AuditLog'
 import { Recovery } from '@/offline/RecoveryPanel'
 import { env } from '@/config'
@@ -56,7 +57,9 @@ export default function Settings() {
     [tab, set] = useState('Business')
   return (
     <div className="stack">
-      <Title name="Settings" />
+      <Title name="Settings">
+        <Setup />
+      </Title>
       <div className="settings-grid">
         <label className="settings-mobile">
           Settings section

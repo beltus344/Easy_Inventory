@@ -1,5 +1,7 @@
 # Cash and financial rules
 
+The [Phase 12 transaction and approval register](../../docs/backend-handoff/TRANSACTION_RULES.md) covers percentage precision, line discounts, partial receipt invoices, supplier credits, grams, packs and proposed posting boundaries.
+
 All figures are simulated INR in integer paise. Each payment carries a unique ID, operator, local terminal, selling location, currency and applicable open shift. The drawer projection starts with opening cash and adds signed Cash rows once per ID. Supplier payments reduce it. Refunds reverse the corresponding direction. Card, bank and UPI add nothing. Split payments contribute only their cash portion. Later collection belongs to the collecting operator’s open shift at the document site. With no such shift, existing billing remains explicitly outside the drawer. An old unassigned payment cannot be attributed retrospectively.
 
 Deposits and positive adjustments add to the drawer. Withdrawals and negative adjustments reduce it. Manual drawer events require a reason, an open shift and sufficient cash. They express physical custody only. No implicit revenue, expense or balancing bank entry is invented. General accounting entries do not automatically move a drawer. Record any physical movement explicitly once. Closing saves counted cash, expected cash, variance (counted minus expected) and shortage, excess or balanced outcome. The Cashiers report uses this same calculation for open shifts.

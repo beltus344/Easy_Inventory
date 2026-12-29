@@ -8,6 +8,29 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+.invoice img {
+  max-width: 100%;
+  height: auto;
+  max-height: 22mm;
+  object-fit: contain;
+}
+.invoice table {
+  table-layout: fixed;
+}
+.invoice td,
+.invoice th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.invoice th:first-child {
+  width: 33%;
+}
+.invoice.receipt th:first-child {
+  width: 47%;
+}
+.invoice thead {
+  display: table-header-group;
+}
 .invoice h3 {
   margin: 14px 0 9px;
 }
@@ -52,6 +75,11 @@
     overflow: visible;
     padding: 0;
     box-shadow: none;
+  }
+  .dialog {
+    max-width: 100% !important;
+    border: none;
+    box-sizing: border-box;
   }
   .invoice {
     border: none;

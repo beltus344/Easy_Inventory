@@ -1,0 +1,37 @@
+.label-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2mm;
+  padding-top: 3mm;
+  overflow: auto;
+}
+.label-sheet article {
+  background: white;
+  color: black;
+  border: 0.2mm dashed #aaa;
+  padding: 2mm;
+  break-inside: avoid;
+  box-sizing: border-box;
+  flex: none;
+  text-align: center;
+  font: 9pt/1.2 sans-serif;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+}
+.label-sheet strong,
+.label-sheet article div {
+  overflow: hidden;
+  max-height: 2.4em;
+}
+.label-sheet svg {
+  width: 100%;
+  min-height: 9mm;
+  flex: 1;
+  fill: black;
+}
+@media print {
+  .label-sheet {
+    overflow: visible;
+  }
+}
