@@ -10,6 +10,10 @@
 
 # Credentials, local key material and deployment secrets
 easy-inventory-setup-*.txt
+setup-code*.txt
+activation-code*.txt
+/setup.txt
+/backend/setup.txt
 .secrets/
 secrets/
 .secrets
@@ -38,6 +42,10 @@ id_ed25519
 .netrc
 .npmrc
 .npmrc.local
+
+# Private mail exported outside the development .secrets/mail/ directory
+*.eml
+*.mbox
 
 # JavaScript dependencies and generated builds
 node_modules/
@@ -91,7 +99,19 @@ dump.rdb
 appendonly.aof*
 appendonlydir/
 *.dump
+*.dump.gz
+*.pgdump
+*.backup
+*.backup.gz
 *.sql.gz
+dump.sql
+backup.sql
+*-dump.sql
+*_dump.sql
+*-backup.sql
+*_backup.sql
+easy_inventory_dev.sql
+test_easy_inventory_dev.sql
 /backups/
 /backend/backups/
 /postgres-data/
@@ -100,6 +120,17 @@ appendonlydir/
 # Confidential downloads from Settings and terminal recovery
 workspace-????-??-??*.json
 pending-????-??-??*.json
+
+# Local scratch files and editor backups
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*~
+/tmp/
+/backend/tmp/
+/frontend/tmp/
 
 # Editor, OS and runtime noise
 .DS_Store
