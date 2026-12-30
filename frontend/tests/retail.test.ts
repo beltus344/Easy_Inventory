@@ -2,7 +2,8 @@ import { it, expect } from 'vitest'
 import { seed } from '@/mocks/fixtures/workspace'
 import { record, outstanding } from '@/types/domain'
 import { calculate, emptyCart, splitTax } from '@/features/taxation/calculation'
-import { buildSale, refund } from '@/features/sales/transactions'
+import { today } from '@/utils/format'
+import { buildSale, postings, refund } from '@/features/sales/transactions'
 import { approveOrder, receivePart, purchase, reversePurchase } from '@/features/purchases/logic'
 import { settlement } from '@/features/payments/cash'
 const basket = { ...emptyCart(), items: [{ product: 'p0', qty: 1, override: 5000 }] }
@@ -95,7 +96,6 @@ it('converts weighed units and applies a line discount to only its own line', ()
 it('keeps odd negative local tax symmetric', () => {
   expect(splitTax(-945, 'Local')).toEqual({ CGST: -472, SGST: -473 })
 })
-import { postings } from '@/features/sales/transactions'
 it('distinguishes nonposting estimates, customer notes and no-tax normal invoices', () => {
   const d = seed()
   for (const kind of ['Quotation', 'Proforma invoice', 'Credit note', 'Debit note', 'Normal invoice']) {
@@ -132,4 +132,20 @@ it('honors wholesale pricing, customer discount and the explicit line rate toget
   })
   expect(result.lines[0].price).toBe(62550)
   expect(result.amount).toBe(56295)
+})
+
+it('checks expiry again at checkout without changing prior sales, refunds or estimates', () => {
+  const d = seed()
+  const product = d.products.find((row) => row.id === 'p0')!
+  product.expiry = today()
+  const issued = buildSale(d, basket, 'u0', 'b1', 's', 'Cash', '')
+  product.expiry = '2001-01-01'
+  for (const kind of ['Sales receipt', 'Normal invoice', 'GST invoice']) {
+    expect(() => buildSale(d, { ...basket, kind }, 'u0', 'b1', 's', 'Cash', '')).toThrow(/expired/i)
+  }
+  expect(() => buildSale(d, { ...basket, kind: 'Quotation' }, 'u0', 'b1', 's', 'Cash', '')).not.toThrow()
+  expect(postings(d, issued).some((change) => change.resource === 'stock')).toBe(true)
+  expect(
+    refund({ ...d, sales: [issued.sale], payments: issued.payments }, issued.sale, 'u0')[0].row.kind,
+  ).toBe('Refund')
 })

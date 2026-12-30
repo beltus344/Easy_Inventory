@@ -77,8 +77,10 @@ try {
   assert.equal(created.status(), 201)
   await page.reload()
   await expect(page.getByText('Test Owner', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Warehouse')).toContainText('North depot')
   await checkDirectories(page)
   await checkBooks(page)
+  await checkStock(page)
   await page.goto('/pos')
   await page.waitForURL('**/unauthorized')
   await page.getByText('Return home').click()
@@ -98,7 +100,15 @@ try {
   await expect(page.getByRole('link', { name: 'Products' })).toHaveCount(0)
   assert.equal((await page.request.get('/api/v2/products/')).status(), 403)
   assert.equal((await page.request.get('/api/v2/warehouses/')).status(), 403)
-  for (const path of ['billing', 'accounting']) {
+  for (const path of [
+    'users',
+    'roles',
+    'inventory/reconciliation',
+    'purchases/returns',
+    'purchases/matches',
+  ])
+    assert.equal((await page.request.get('/api/v2/' + path + '/')).status(), 403)
+  for (const path of ['billing', 'accounting', 'inventory', 'purchases', 'settings']) {
     await page.goto('/' + path)
     await page.waitForURL('**/unauthorized')
   }
@@ -121,6 +131,7 @@ async function checkDirectories(page) {
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
   const goto = async (name) => {
     await page.getByRole('link', { name, exact: true }).click()
+    await expect(page).toHaveURL(new URL('/' + name.toLowerCase(), page.url()).href)
     await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible()
   }
   const fill = (label, text) => dialog.getByLabel(label).fill(text)
@@ -250,6 +261,7 @@ async function checkBooks(page) {
   const click = (name) => page.getByRole('button', { name, exact: true }).click()
   const goto = async (name) => {
     await page.getByRole('link', { name, exact: true }).click()
+    await expect(page).toHaveURL(new URL('/' + name.toLowerCase(), page.url()).href)
     await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible()
   }
   const field = (name) => dialog.getByLabel(name, { exact: true })
@@ -326,4 +338,210 @@ async function checkBooks(page) {
   await field('Permanent prefix (uppercase)').fill('QUO')
   await save()
   await expect(row('QUO')).toContainText('Inactive')
+  await expect(page.locator('[data-sonner-toast][data-type="success"]').first()).toHaveCSS(
+    'pointer-events',
+    'none',
+  )
+}
+
+async function checkStock(page) {
+  const get = async (path) => (await (await page.request.get('/api/v2/' + path + '/')).json()).results
+  const sites = await get('inventory/sites')
+  const shop = sites.find((s) => !s.warehouse)
+  const depot = sites.find((s) => s.warehouse)
+  const sku = (await get('products')).find((p) => p.sku === 'BROWN').id
+  const small = (await get('products')).find((p) => p.sku === 'SMALL').id
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Create user' }).click()
+  const account = page.getByRole('dialog')
+  await account.getByLabel('Name', { exact: true }).fill('Reviewer')
+  await account.getByLabel('Email address').fill('review@example.invalid')
+  await account.getByLabel('New password').fill(password)
+  const check = (name) => account.getByRole('checkbox', { name, exact: typeof name === 'string' })
+  await expect(check('Business Owner')).toHaveCount(0)
+  await check('Manager').check()
+  await expect(check('Employee')).toBeDisabled()
+  await expect(check(/North depot/)).toHaveCount(0)
+  await check(/North shop/).check()
+  await check(/North depot/).check()
+  const saveAccess = account.getByRole('button', { name: 'Save access' })
+  const [manager] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/users/') && r.request().method() === 'POST'),
+    saveAccess.click(),
+  ])
+  assert.equal(manager.status(), 201)
+  const accountRow = page.getByRole('row').filter({ hasText: 'review@example.invalid' })
+  await expect(accountRow).toContainText('Manager')
+  await expect(accountRow).toContainText('North depot')
+  for (const status of ['Inactive', 'Active']) {
+    await accountRow.getByRole('button', { name: 'Edit access' }).click()
+    await check('Active account').setChecked(status === 'Active')
+    await saveAccess.click()
+    await expect(accountRow).toContainText(status)
+  }
+
+  const reviewer = await browser.newPage({ baseURL: server.resolvedUrls.local[0] })
+  await reviewer.goto('/login')
+  await reviewer.getByLabel('Email address').fill('review@example.invalid')
+  await reviewer.getByLabel('Password', { exact: true }).fill(password)
+  await reviewer.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await reviewer.waitForURL('**/dashboard')
+  const button = (p, name) => p.getByRole('button', { name, exact: true })
+  const dialog = page.getByRole('dialog')
+  const click = (name) => button(page, name).click()
+  const fill = (name, value) => dialog.getByLabel(name, { exact: true }).fill(value)
+  const row = (p, text) => p.getByRole('row').filter({ hasText: text === 'BROWN' ? /BROWN/ : text })
+  const navigate = async (p, name) => {
+    await p.getByRole('link', { name, exact: true }).click()
+    await expect(p.getByRole('heading', { name, level: 1, exact: true })).toBeVisible()
+    await p.getByLabel('Stock location').selectOption(shop.id)
+    await expect(p.getByLabel('Stock location')).toHaveValue(shop.id)
+  }
+  const save = async (p = page) => {
+    const form = p.getByRole('dialog')
+    await form.getByLabel('Reason').fill('Physical check')
+    await button(form, 'Save').click()
+    await expect(form).toHaveCount(0)
+  }
+  const approve = async (tab, name) => {
+    await expect(button(page, name)).toHaveCount(0)
+    await navigate(reviewer, tab === 'Orders' ? 'Purchases' : 'Inventory')
+    await button(reviewer, tab).click()
+    await expect(row(reviewer, tab === 'Orders' ? 'PO-1' : 'BROWN')).toContainText('pending')
+    await button(reviewer, name).click()
+    await save(reviewer)
+    await click('Refresh')
+  }
+  await page.getByRole('link', { name: 'Suppliers', exact: true }).click()
+  await click('Add supplier')
+  await fill('Name', 'Rice mill')
+  await fill('Phone', '9623456790')
+  await click('Save')
+  await expect(dialog).toHaveCount(0)
+  await navigate(page, 'Inventory')
+  await click('Opening stock')
+  await dialog.getByRole('combobox', { name: 'Product', exact: true }).selectOption(sku)
+  await fill('Quantity', '5')
+  await save()
+  await expect(row(page, 'BROWN')).toContainText('5 pcs')
+  await click('Opening stock')
+  await dialog.getByRole('combobox', { name: 'Product', exact: true }).selectOption(small)
+  await fill('Quantity', '2')
+  await save()
+  await expect(row(page, 'SMALL')).toContainText('2 pcs')
+  const addSmall = async () => {
+    const option = dialog.getByRole('option', { name: /SMALL/ })
+    await expect(option).toHaveCount(1)
+    await dialog.getByLabel('Add stock line').selectOption(await option.getAttribute('value'))
+  }
+  await button(row(page, 'BROWN'), 'Count').click()
+  await fill('Counted quantity', '4')
+  await fill('Count note', 'Shelf audit')
+  await addSmall()
+  await dialog.getByLabel('Counted quantity').last().fill('3')
+  await save()
+  await click('Counts')
+  await expect(row(page, 'BROWN')).toContainText('pending')
+  await approve('Counts', 'Reconcile')
+  await expect(row(page, 'BROWN')).toContainText('reconciled')
+  await click('Balances')
+  await expect(row(page, 'BROWN')).toContainText('4 pcs')
+  await expect(row(page, 'SMALL')).toContainText('3 pcs')
+  await button(row(page, 'BROWN'), 'Transfer').click()
+  await dialog.getByLabel('Destination').selectOption(depot.id)
+  await fill('Quantity', '3')
+  await addSmall()
+  await dialog.getByLabel('Quantity', { exact: true }).last().fill('1')
+  await save()
+  await click('Transfers')
+  await expect(row(page, 'BROWN')).toContainText('pending')
+  await approve('Transfers', 'Approve')
+  await click('Dispatch')
+  await save()
+  await expect(row(page, 'BROWN')).toContainText('dispatched')
+  await page.getByLabel('Stock location').selectOption(depot.id)
+  await click('Report discrepancy')
+  await dialog.getByLabel('Transfer line').selectOption({ index: 1 })
+  await fill('Quantity', '1')
+  await save()
+  await expect(row(page, 'BROWN')).toContainText('Discrepancy reported')
+  for (const n of ['1', '2']) {
+    await click('Receive')
+    const fields = dialog.getByLabel('Quantity', { exact: true })
+    await fields.first().fill(n)
+    if (n === '1') await fields.nth(1).fill('1')
+    await fill('Delivery reference', 'T-' + n)
+    await save()
+  }
+  await expect(row(page, 'BROWN')).toContainText('received')
+  await click('Reconciliation')
+  await expect(row(page, 'BROWN')).toContainText('Consistent')
+  await expect(row(page, 'SMALL')).toContainText('Consistent')
+  await navigate(page, 'Purchases')
+  await click('New order')
+  await fill('Order reference', 'PO-1')
+  await dialog
+    .getByRole('combobox', { name: 'Supplier', exact: true })
+    .selectOption({ label: 'Rice mill' })
+  await dialog.getByRole('combobox', { name: 'Product', exact: true }).selectOption(sku)
+  await fill('Unit cost (₹)', '7.05')
+  await fill('Quantity', '4')
+  await click('Add line')
+  await dialog.getByRole('combobox', { name: 'Product', exact: true }).last().selectOption(small)
+  await dialog.getByLabel('Unit cost (₹)').last().fill('2.50')
+  await dialog.getByLabel('Quantity', { exact: true }).last().fill('2')
+  await save()
+  await expect(row(page, 'PO-1')).toContainText('pending')
+  await approve('Orders', 'Approve')
+  for (const ref of ['DEL-1', 'DEL-2']) {
+    await click('Receive')
+    await fill('Delivery reference', ref)
+    const orderLine = async (code) => {
+      const select = dialog.getByLabel('Order line').last()
+      const option = select.getByRole('option', { name: new RegExp(code) })
+      await select.selectOption(await option.getAttribute('value'))
+      await dialog.getByLabel('Quantity', { exact: true }).last().fill('2')
+    }
+    await orderLine('BROWN')
+    if (ref === 'DEL-1') {
+      await click('Add line')
+      await orderLine('SMALL')
+    }
+    await save()
+    await expect(row(page, 'PO-1')).toContainText(ref === 'DEL-1' ? 'partial' : 'received')
+  }
+  await click('Receipts')
+  await expect(row(page, 'PO-1')).toHaveCount(2)
+  await button(row(page, 'DEL-1'), 'Return goods').click()
+  await fill('Return reference', 'RT-1')
+  await dialog.getByRole('group', { name: /SMALL/ }).getByLabel('Return quantity').fill('1')
+  await save()
+  await click('Returns')
+  await expect(row(page, 'RT-1')).toContainText('Test Owner')
+  await expect(button(page, 'Approve')).toHaveCount(0)
+  await button(reviewer, 'Returns').click()
+  await button(row(reviewer, 'RT-1'), 'Approve').click()
+  await save(reviewer)
+  await click('Refresh')
+  await expect(row(page, 'RT-1')).toContainText('returned')
+  await reviewer.close()
+  await page.getByRole('link', { name: 'Billing', exact: true }).click()
+  await click('Add document draft')
+  await fill('Reference', 'SUP-1')
+  await fill('Date', '2026-04-02')
+  await dialog.getByLabel('Document type').selectOption('invoice')
+  const supplier = (await get('suppliers')).find((s) => s.name === 'Rice mill')
+  await dialog.getByRole('combobox', { name: 'Supplier', exact: true }).selectOption(supplier.id)
+  await dialog.getByRole('combobox', { name: 'Product', exact: true }).selectOption(sku)
+  await fill('Base quantity', '2')
+  await fill('Unit price (₹)', '7.05')
+  await click('Save draft')
+  await expect(row(page, 'SUP-1')).toBeVisible()
+  await navigate(page, 'Purchases')
+  await click('Receipts')
+  await button(row(page, 'DEL-2'), 'Match invoice').click()
+  await dialog.getByLabel('Supplier invoice draft').selectOption({ index: 1 })
+  await save()
+  await click('Matches')
+  await expect(row(page, 'SUP-1')).toContainText('matched')
 }

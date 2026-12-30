@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest'
+import { quantityInput, quantityText } from '@/api/stock'
 import { asPaise, rupees } from '@/api/finance'
+import { stockEntry } from '@/features/inventory/StockLines'
 import { sessionUser } from '@/api/contracts'
 import { masterFields, payload } from '@/features/products/masterFields'
 import { record } from '@/types/domain'
@@ -64,4 +66,63 @@ it('rejects fractional paise, exponents and unsupported draft totals', () => {
   for (const amount of ['0.001', '-5', '+1', '1e2', '90071992547409.92', ''])
     expect(() => asPaise(amount)).toThrow()
   expect(() => rupees('1.05')).toThrow()
+})
+
+it('keeps six-place stock quantities exact across entry and display', () => {
+  for (const [entered, reported] of [
+    ['99999999999999.999999', '99999999999999.999999'],
+    ['0.000001', '0.000001'],
+    ['0.120000', '0.12'],
+    ['1000.000000', '1000'],
+  ]) {
+    expect(quantityInput(entered)).toBe(entered)
+    expect(quantityText(entered)).toBe(reported)
+  }
+  expect(quantityText('-1.250000')).toBe('-1.25')
+  for (const value of ['1e3', '1.0000001', '-1', '1,100', '100000000000000', 'NaN', ''])
+    expect(() => quantityInput(value)).toThrow()
+})
+
+it('captures each counted identity with its exact snapshot and note', () => {
+  const line = record(
+    {
+      version: '7',
+      sku: 'variant',
+      condition: 'quarantined',
+      batch: '0007',
+      serial: '0001',
+      expiry: '2027-04-02',
+    },
+    'stock',
+  )
+  const form = new FormData()
+  form.set('stockquantity', '0')
+  form.set('stocknote', '  Shelf A  ')
+  expect(stockEntry(line, form, true)).toEqual({
+    sku: 'variant',
+    expectedVersion: 7,
+    condition: 'quarantined',
+    quantity: '0',
+    note: 'Shelf A',
+    batch: '0007',
+    serial: '0001',
+    expiry: '2027-04-02',
+  })
+})
+it('isolates transfer quantities and conversion units by source balance', () => {
+  const form = new FormData()
+  form.set('aquantity', '111.000001')
+  form.set('aunit', 'g')
+  form.set('bquantity', '5')
+  const first = record({ version: '2' }, 'a')
+  const next = record({ version: '3' }, 'b')
+  expect(stockEntry(first, form, false)).toEqual({
+    source: 'a',
+    quantity: '111.000001',
+    unit: 'g',
+    expectedVersion: 2,
+  })
+  expect(stockEntry(next, form, false)).toEqual({ source: 'b', quantity: '5', expectedVersion: 3 })
+  form.set('bquantity', '12.0000001')
+  expect(() => stockEntry(next, form, false)).toThrow()
 })

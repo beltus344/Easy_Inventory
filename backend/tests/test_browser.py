@@ -23,7 +23,7 @@ def test_connected_workflow(live_server):
         check=True,
         text=True,
         input=issue_activation(),
-        timeout=90,
+        timeout=150,
     )
     assert User.objects.get(email="owner@example.invalid").groups.get().name == "Business Owner"
     # A new Django process must recover the edits without the browser or live server cache.
@@ -47,6 +47,20 @@ assert UnitConversion.objects.get().numerator==12
 assert Price.objects.filter(sku__code="BROWN",amount=4550,ends=None).exists()
 assert not Customer.objects.get(party__name="Updated customer").active
 assert not Supplier.objects.get(party__name="Updated supplier").active
+from apps.inventory.models import Balance, StockCount, Transfer
+from apps.purchases.models import PurchaseOrder,Receipt
+from apps.purchases.models import InvoiceMatch,PurchaseReturn
+assert Transfer.objects.count()==Transfer.objects.filter(state="received").count()==2
+assert StockCount.objects.count()==StockCount.objects.filter(state="reconciled").count()==2
+assert StockCount.objects.filter(note="Shelf audit").exists()
+assert Balance.objects.get(site__warehouse=None,condition="sellable",sku__code="BROWN").quantity==5
+assert Balance.objects.get(site__warehouse__isnull=False,condition="sellable",sku__code="BROWN").quantity==3
+assert Balance.objects.get(site__warehouse=None,condition="sellable",sku__code="SMALL").quantity==3
+assert Balance.objects.get(site__warehouse__isnull=False,condition="sellable",sku__code="SMALL").quantity==1
+assert PurchaseOrder.objects.get().lines.get(code="BROWN").unit_paise==705
+assert PurchaseReturn.objects.get().state=="returned"
+assert InvoiceMatch.objects.get().matched
+assert Receipt.objects.count()==2
 """,
         ],
         cwd=frontend.parent / "backend",
