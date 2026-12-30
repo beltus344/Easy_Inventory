@@ -159,6 +159,18 @@ def save_family(obj, data):
 
 
 def save_article(obj, data):
+    if (
+        obj
+        and (
+            data.get("unit", obj.base_unit.code) != obj.base_unit.code
+            or data.get("tracking", obj.tracking) != obj.tracking
+            or data.get("expiryTracking", obj.expiry_tracking) != obj.expiry_tracking
+        )
+        and (obj.balance_set.exists() or obj.orderline_set.exists())
+    ):
+        raise Conflict(
+            "in_use", "Stock and purchase history fixes the unit and tracking configuration."
+        )
     family = save_family(obj, data)
     sku = obj or SKU(product=family)
     if "unit" in data:

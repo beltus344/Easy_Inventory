@@ -5,7 +5,9 @@ from apps.accounting.views import Accounts, FinancialAudit, Journals, Periods, Y
 from apps.billing.views import Documents, Layouts, Series
 from apps.commands.views import AuditView, StatusView
 from apps.customers.views import Customers
+from apps.inventory import views as stock
 from apps.products import views
+from apps.purchases.views import Matches, Orders, Receipts, Returns
 from apps.suppliers.views import Suppliers
 
 router = SimpleRouter(use_regex_path=False)
@@ -24,7 +26,19 @@ router.register("billing/drafts", Documents, basename="finance.document")
 router.register("billing/settings", Layouts, basename="finance.layout")
 router.register("billing/series", Series, basename="finance.series")
 
+router.register("inventory/sites", stock.Sites, basename="stock.sites")
+router.register("inventory/balances", stock.Balances, basename="stock.balances")
+router.register("inventory/movements", stock.Movements, basename="stock.movements")
+router.register("inventory/reconciliation", stock.Reconciliation, basename="stock.reconciliation")
+router.register("inventory/counts", stock.Counts, basename="stock.counts")
+router.register("inventory/transfers", stock.Transfers, basename="stock.transfers")
+router.register("purchases", Orders, basename="purchase.orders")
+router.register("purchases/receipts", Receipts, basename="purchase.receipts")
+router.register("purchases/returns", Returns, basename="purchase.returns")
+router.register("purchases/matches", Matches, basename="purchase.matches")
+
 urlpatterns = [
+    path("inventory/adjustments/", stock.Adjustments.as_view()),
     path("accounting/years/", Years.as_view()),
     path("accounting/audit/", FinancialAudit.as_view()),
     *router.urls,

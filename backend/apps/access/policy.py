@@ -2,7 +2,7 @@ from django.contrib.auth.models import Permission
 from django.db.models import Q
 from rest_framework.exceptions import PermissionDenied
 
-from apps.business.models import Branch, Warehouse
+from apps.business.models import Branch, Site, Warehouse
 
 ROLES = (
     "Super Admin",
@@ -47,7 +47,11 @@ def identity(user):
     if "select_location" in grants:
         permissions.extend(["branches", "warehouses"])
     if branches(user).exists():
+        if {"manage_access", "view_user", "select_location"} <= grants:
+            permissions.append("settings")
         for resource, grant in (
+            ("inventory", "stock"),
+            ("purchases", "purchase"),
             ("accounting", "journal"),
             ("billing", "document"),
             ("products", "catalog"),
@@ -79,6 +83,14 @@ def branches(user):
 def warehouses(user):
     return Warehouse.objects.filter(
         warehouseaccess__user=user, active=True, site__active=True, branch__in=branches(user)
+    )
+
+
+def sites(user):
+    return Site.objects.filter(
+        Q(warehouse=None) | Q(warehouse__in=warehouses(user)),
+        branch__in=branches(user),
+        active=True,
     )
 
 

@@ -38,6 +38,7 @@ def default_roles(db):
         import_module("apps.accounts.migrations.0002_roles").seed(apps, None)
         import_module("apps.accounts.migrations.0004_master_grants").seed(apps, None)
         import_module("apps.accounts.migrations.0006_finance_grants").seed(apps, None)
+        import_module("apps.accounts.migrations.0008_stock_grants").seed(apps, None)
     if not apps.get_model("products", "Unit").objects.exists():
         import_module("apps.products.migrations.0002_reference_data").seed(apps, None)
 

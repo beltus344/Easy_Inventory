@@ -12,7 +12,11 @@ class Command(models.Model):
     branch = models.ForeignKey("business.Branch", null=True, on_delete=models.PROTECT)
     terminal = models.ForeignKey("business.Terminal", null=True, on_delete=models.PROTECT)
     site = models.ForeignKey("business.Site", null=True, on_delete=models.PROTECT)
+    other_site = models.ForeignKey(
+        "business.Site", null=True, related_name="+", on_delete=models.PROTECT
+    )
     operation = models.CharField(max_length=72)
+    reason = models.CharField(max_length=240, blank=True, default="")
     required_actions = models.JSONField()
     payload_hash = models.CharField(max_length=64)
     schema_version = models.PositiveSmallIntegerField(default=1)

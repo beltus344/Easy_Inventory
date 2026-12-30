@@ -98,6 +98,19 @@ def draft_lines(document, rows):
     return lines
 
 
+def duplicate_supplier_invoice(document):
+    return (
+        Document.objects.filter(
+            kind="invoice",
+            party_role="supplier",
+            party=document.party,
+            reference__iexact=document.reference,
+        )
+        .exclude(pk=document.pk)
+        .exists()
+    )
+
+
 def save_document(document, data, actor, branch):
     year = FiscalYear.objects.filter(
         pk=data["year"],
@@ -131,6 +144,14 @@ def save_document(document, data, actor, branch):
                 raise ValidationError({role: "Choose an active contact."})
             document.party = partner.party
             document.party_role = role
+    if (
+        document.kind == "invoice"
+        and document.party_role == "supplier"
+        and duplicate_supplier_invoice(document)
+    ):
+        raise Conflict(
+            "duplicate_supplier_invoice", "A draft already uses this supplier invoice reference."
+        )
     lines = draft_lines(document, data["lines"])
     document.gross = sum(line.gross for line in lines)
     document.discount = sum(line.discount for line in lines)

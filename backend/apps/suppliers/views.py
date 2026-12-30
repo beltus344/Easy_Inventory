@@ -30,6 +30,16 @@ class SupplierDetail(PartnerDetail):
 
 
 class Suppliers(Partners):
+    def validate_archive(self, obj):
+        from apps.commands.services import Conflict
+        from apps.purchases.models import PurchaseReturn
+
+        if PurchaseReturn.objects.filter(receipt__supplier=obj, state="pending").exists():
+            raise Conflict("in_use", "Resolve open supplier returns before archiving.")
+
+        if obj.purchaseorder_set.filter(state__in=["pending", "approved", "partial"]).exists():
+            raise Conflict("in_use", "Resolve open purchases before archiving.")
+
     grant = "supplier"
     queryset = Supplier.objects.all()
     serializer_class = SupplierDetail

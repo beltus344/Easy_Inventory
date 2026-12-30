@@ -164,6 +164,9 @@ class Products(Editable):
         return save_article(obj, data)
 
     def validate_archive(self, obj):
+        from apps.inventory.services import ensure_retirable
+
+        ensure_retirable(obj)
         if not obj.variant and obj.product.skus.filter(active=True).exclude(pk=obj.pk).exists():
             raise Conflict("in_use", "Archive active variants first.")
 

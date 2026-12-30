@@ -1,10 +1,10 @@
 openapi: 3.0.3
 info:
   title: Easy Inventory API
-  version: 0.14.3
+  version: 0.14.4b
   description: >-
-    Django implements only operations marked x-implementation django-14.1, django-14.2 or django-14.3.
-    The MSW status preserves development compatibility. Foundation, Master and Finance schemas describe Django.
+    Django implements only operations marked x-implementation django-14.1, django-14.2, django-14.3, django-14.4 or django-14.4b.
+    The MSW status preserves development compatibility. Foundation, Master, Finance and Stock schemas describe Django.
     Other operations remain simulations or proposals. Start with GET /v1/auth/csrf/ to set
     csrftoken, send X-CSRFToken on all unsafe requests and read the cookie again after login.
     The sessionid cookie is HttpOnly. Responses include X-Request-ID and are not cacheable.
@@ -17,6 +17,12 @@ info:
     Finance writes use the same CSRF and command headers. PUT replaces a complete draft or template using If-Match.
     Only saved drafts and configuration are supported. No authoritative tax, posting, reversal or issue operation is available.
     Period ends are exclusive. Document totals and taxes stay null. Number series are inactive.
+    Inventory and purchase commands require site context, CSRF and matching command UUIDs.
+    Decisions, dispatch and receiving require If-Match. Quantities refer to base units unless stated.
+    Inventory records physical quantities only. No valuation or supplier liability is recognized.
+    Submit 1 to 100 distinct lines for counts and transfers. The first line ID identifies the document.
+    Legacy single-line requests remain valid. Approval uses base quantities. Deliveries can include a subset of lines.
+    Invoice matches compare one supplier draft revision to one receipt. Returns use original receipt line IDs.
 servers:
   - url: /api
 security:
@@ -993,52 +999,6 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Csrf'
         - $ref: '#/components/parameters/Idempotency'
-  /v2/purchases/:
-    get:
-      x-status: proposed
-      summary: GET /v2/purchases/
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Sort'
-        - $ref: '#/components/parameters/Search'
-        - $ref: '#/components/parameters/Location'
-        - $ref: '#/components/parameters/From'
-        - $ref: '#/components/parameters/To'
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Status'
-        - $ref: '#/components/parameters/Branch'
-        - $ref: '#/components/parameters/Warehouse'
-      responses:
-        '200':
-          $ref: '#/components/responses/PurchasePage'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: getV2Purchases
-    post:
-      x-status: proposed
-      summary: POST /v2/purchases/
-      parameters:
-        - $ref: '#/components/parameters/Csrf'
-        - $ref: '#/components/parameters/Idempotency'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-                - $ref: '#/components/schemas/Command'
-                - $ref: '#/components/schemas/Purchase'
-      responses:
-        '201':
-          $ref: '#/components/responses/Outcome'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: postV2Purchases
   /v2/employees/:
     get:
       x-status: proposed
@@ -1249,54 +1209,6 @@ paths:
       x-implementation: django-14.1
       x-status: implemented
       summary: List the operator’s resolved account permissions for access management.
-  /v2/inventory/balances/:
-    get:
-      x-status: proposed
-      summary: GET /v2/inventory/balances/
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Sort'
-        - $ref: '#/components/parameters/Search'
-        - $ref: '#/components/parameters/Location'
-        - $ref: '#/components/parameters/From'
-        - $ref: '#/components/parameters/To'
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Status'
-        - $ref: '#/components/parameters/Branch'
-        - $ref: '#/components/parameters/Warehouse'
-      responses:
-        '200':
-          $ref: '#/components/responses/BalancePage'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: getV2InventoryBalances
-  /v2/inventory/movements/:
-    get:
-      x-status: proposed
-      summary: GET /v2/inventory/movements/
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Sort'
-        - $ref: '#/components/parameters/Search'
-        - $ref: '#/components/parameters/Location'
-        - $ref: '#/components/parameters/From'
-        - $ref: '#/components/parameters/To'
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Status'
-        - $ref: '#/components/parameters/Branch'
-        - $ref: '#/components/parameters/Warehouse'
-      responses:
-        '200':
-          $ref: '#/components/responses/MovementPage'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: getV2InventoryMovements
   /v2/shifts/:
     get:
       x-status: proposed
@@ -1776,143 +1688,11 @@ paths:
       x-implementation: django-14.2
       x-status: implemented
       summary: Products archive create
-  /v2/inventory/adjustments/:
-    post:
-      x-status: proposed
-      summary: POST /v2/inventory/adjustments/
-      parameters:
-        - $ref: '#/components/parameters/Csrf'
-        - $ref: '#/components/parameters/Idempotency'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-                - $ref: '#/components/schemas/Command'
-                - $ref: '#/components/schemas/Adjustment'
-      responses:
-        '200':
-          $ref: '#/components/responses/Outcome'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: postV2InventoryAdjustments
-  /v2/inventory/transfers/:
-    post:
-      x-status: proposed
-      summary: POST /v2/inventory/transfers/
-      parameters:
-        - $ref: '#/components/parameters/Csrf'
-        - $ref: '#/components/parameters/Idempotency'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-                - $ref: '#/components/schemas/Command'
-                - $ref: '#/components/schemas/Transfer'
-      responses:
-        '200':
-          $ref: '#/components/responses/Outcome'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: postV2InventoryTransfers
-  /v2/inventory/transfers/{id}/approve/:
-    post:
-      x-status: proposed
-      summary: POST /v2/inventory/transfers/{id}/approve/
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-            minLength: 1
-        - $ref: '#/components/parameters/Csrf'
-        - $ref: '#/components/parameters/Idempotency'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-                - $ref: '#/components/schemas/Command'
-                - $ref: '#/components/schemas/Decision'
-      responses:
-        '200':
-          $ref: '#/components/responses/Outcome'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: postV2InventoryTransfersIdApprove
-  /v2/purchases/{id}/approve/:
-    post:
-      x-status: proposed
-      summary: POST /v2/purchases/{id}/approve/
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-            minLength: 1
-        - $ref: '#/components/parameters/Csrf'
-        - $ref: '#/components/parameters/Idempotency'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-                - $ref: '#/components/schemas/Command'
-                - $ref: '#/components/schemas/Decision'
-      responses:
-        '200':
-          $ref: '#/components/responses/Outcome'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: postV2PurchasesIdApprove
-  /v2/purchases/{id}/receive/:
-    post:
-      x-status: proposed
-      summary: POST /v2/purchases/{id}/receive/
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-            minLength: 1
-        - $ref: '#/components/parameters/Csrf'
-        - $ref: '#/components/parameters/Idempotency'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-                - $ref: '#/components/schemas/Command'
-                - $ref: '#/components/schemas/Delivery'
-      responses:
-        '200':
-          $ref: '#/components/responses/Outcome'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: postV2PurchasesIdReceive
   /v2/purchases/{id}/return/:
     post:
       x-status: proposed
-      summary: POST /v2/purchases/{id}/return/
+      summary: Earlier return proposal superseded by POST /v2/purchases/returns/
+      deprecated: true
       parameters:
         - in: path
           name: id
@@ -5673,6 +5453,1630 @@ paths:
       x-implementation: django-14.3
       x-status: implemented
       summary: Billing settings update
+  /v2/inventory/adjustments/:
+    post:
+      operationId: v2_inventory_adjustments_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAdjustmentRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: Created
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Inventory adjustments create
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/inventory/balances/:
+    get:
+      operationId: v2_inventory_balances_list
+      parameters:
+        - in: query
+          name: barcode
+          schema:
+            type: string
+        - in: query
+          name: branch
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: eligible
+          schema:
+            type: boolean
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - name: search
+          required: false
+          in: query
+          description: A search term.
+          schema:
+            type: string
+        - in: query
+          name: site
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: sku
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockPaginatedBalanceDetailList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Inventory balances list
+  /v2/inventory/balances/{id}/disposition/:
+    post:
+      operationId: v2_inventory_balances_disposition_create
+      parameters:
+        - in: header
+          name: If-Match
+          schema:
+            type: string
+          required: true
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockDispositionRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Inventory balances disposition create
+  /v2/inventory/counts/:
+    get:
+      operationId: v2_inventory_counts_list
+      parameters:
+        - in: query
+          name: branch
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - name: search
+          required: false
+          in: query
+          description: A search term.
+          schema:
+            type: string
+        - in: query
+          name: site
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockPaginatedCountDetailList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Inventory counts list
+    post:
+      operationId: v2_inventory_counts_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockCountSubmissionRequest'
+      security:
+        - session: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: Created
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Inventory counts create
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/inventory/counts/{id}/cancel/:
+    post:
+      operationId: v2_inventory_counts_cancel_create
+      parameters:
+        - in: header
+          name: If-Match
+          schema:
+            type: string
+          required: true
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockDecisionRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Inventory counts cancel create
+  /v2/inventory/counts/{id}/reconcile/:
+    post:
+      operationId: v2_inventory_counts_reconcile_create
+      parameters:
+        - in: header
+          name: If-Match
+          schema:
+            type: string
+          required: true
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockDecisionRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Inventory counts reconcile create
+  /v2/inventory/movements/:
+    get:
+      operationId: v2_inventory_movements_list
+      parameters:
+        - in: query
+          name: branch
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - name: search
+          required: false
+          in: query
+          description: A search term.
+          schema:
+            type: string
+        - in: query
+          name: site
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockPaginatedMovementDetailList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Inventory movements list
+  /v2/inventory/reconciliation/:
+    get:
+      operationId: v2_inventory_reconciliation_list
+      parameters:
+        - in: query
+          name: branch
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: issues
+          schema:
+            type: boolean
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - name: search
+          required: false
+          in: query
+          description: A search term.
+          schema:
+            type: string
+        - in: query
+          name: site
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockPaginatedReconciliationDetailList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4b
+      x-status: implemented
+      summary: Inventory reconciliation list
+  /v2/inventory/sites/:
+    get:
+      operationId: v2_inventory_sites_list
+      parameters:
+        - in: query
+          name: branch
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - name: search
+          required: false
+          in: query
+          description: A search term.
+          schema:
+            type: string
+        - in: query
+          name: site
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockPaginatedSiteDetailList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Inventory sites list
+  /v2/inventory/transfers/:
+    get:
+      operationId: v2_inventory_transfers_list
+      parameters:
+        - in: query
+          name: branch
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - name: search
+          required: false
+          in: query
+          description: A search term.
+          schema:
+            type: string
+        - in: query
+          name: site
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockPaginatedTransferDetailList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Inventory transfers list
+    post:
+      operationId: v2_inventory_transfers_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockTransferSubmissionRequest'
+      security:
+        - session: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: Created
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Inventory transfers create
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/inventory/transfers/{id}/approve/:
+    post:
+      operationId: v2_inventory_transfers_approve_create
+      parameters:
+        - in: header
+          name: If-Match
+          schema:
+            type: string
+          required: true
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockTransferApprovalRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Inventory transfers approve create
+  /v2/inventory/transfers/{id}/cancel/:
+    post:
+      operationId: v2_inventory_transfers_cancel_create
+      parameters:
+        - in: header
+          name: If-Match
+          schema:
+            type: string
+          required: true
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockDecisionRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Inventory transfers cancel create
+  /v2/inventory/transfers/{id}/discrepancy/:
+    post:
+      operationId: v2_inventory_transfers_discrepancy_create
+      parameters:
+        - in: header
+          name: If-Match
+          schema:
+            type: string
+          required: true
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockDiscrepancyInputRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4b
+      x-status: implemented
+      summary: Inventory transfers discrepancy create
+  /v2/inventory/transfers/{id}/dispatch/:
+    post:
+      operationId: v2_inventory_transfers_dispatch_create
+      parameters:
+        - in: header
+          name: If-Match
+          schema:
+            type: string
+          required: true
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockDecisionRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Inventory transfers dispatch create
+  /v2/inventory/transfers/{id}/receive/:
+    post:
+      operationId: v2_inventory_transfers_receive_create
+      parameters:
+        - in: header
+          name: If-Match
+          schema:
+            type: string
+          required: true
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockDeliverySubmissionRequest'
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Inventory transfers receive create
+  /v2/purchases/:
+    get:
+      operationId: v2_purchases_list
+      parameters:
+        - in: query
+          name: branch
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - name: search
+          required: false
+          in: query
+          description: A search term.
+          schema:
+            type: string
+        - in: query
+          name: site
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockPaginatedOrderDetailList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Purchases list
+    post:
+      operationId: v2_purchases_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockOrderInputRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: Created
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Purchases create
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/purchases/{id}/approve/:
+    post:
+      operationId: v2_purchases_approve_create
+      parameters:
+        - in: header
+          name: If-Match
+          schema:
+            type: string
+          required: true
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockDecisionRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Purchases approve create
+  /v2/purchases/{id}/cancel/:
+    post:
+      operationId: v2_purchases_cancel_create
+      parameters:
+        - in: header
+          name: If-Match
+          schema:
+            type: string
+          required: true
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockDecisionRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Purchases cancel create
+  /v2/purchases/{id}/receive/:
+    post:
+      operationId: v2_purchases_receive_create
+      parameters:
+        - in: header
+          name: If-Match
+          schema:
+            type: string
+          required: true
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockDeliveryInputRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Purchases receive create
+  /v2/purchases/matches/:
+    get:
+      operationId: v2_purchases_matches_list
+      parameters:
+        - in: query
+          name: branch
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - name: search
+          required: false
+          in: query
+          description: A search term.
+          schema:
+            type: string
+        - in: query
+          name: site
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockPaginatedMatchDetailList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4b
+      x-status: implemented
+      summary: Purchases matches list
+    post:
+      operationId: v2_purchases_matches_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockMatchInputRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: Created
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4b
+      x-status: implemented
+      summary: Purchases matches create
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/purchases/receipts/:
+    get:
+      operationId: v2_purchases_receipts_list
+      parameters:
+        - in: query
+          name: branch
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - name: search
+          required: false
+          in: query
+          description: A search term.
+          schema:
+            type: string
+        - in: query
+          name: site
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockPaginatedReceiptDetailList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4
+      x-status: implemented
+      summary: Purchases receipts list
+  /v2/purchases/returns/:
+    get:
+      operationId: v2_purchases_returns_list
+      parameters:
+        - in: query
+          name: branch
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - name: search
+          required: false
+          in: query
+          description: A search term.
+          schema:
+            type: string
+        - in: query
+          name: site
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockPaginatedReturnDetailList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4b
+      x-status: implemented
+      summary: Purchases returns list
+    post:
+      operationId: v2_purchases_returns_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockReturnInputRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: Created
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4b
+      x-status: implemented
+      summary: Purchases returns create
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/purchases/returns/{id}/approve/:
+    post:
+      operationId: v2_purchases_returns_approve_create
+      parameters:
+        - in: header
+          name: If-Match
+          schema:
+            type: string
+          required: true
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockDecisionRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4b
+      x-status: implemented
+      summary: Purchases returns approve create
+  /v2/purchases/returns/{id}/cancel/:
+    post:
+      operationId: v2_purchases_returns_cancel_create
+      parameters:
+        - in: header
+          name: If-Match
+          schema:
+            type: string
+          required: true
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockDecisionRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.4b
+      x-status: implemented
+      summary: Purchases returns cancel create
 components:
   securitySchemes:
     session:
@@ -5801,6 +7205,1893 @@ components:
         minLength: 1
       description: Current resource entity tag
   schemas:
+    StockAdjustmentKindEnum:
+      enum:
+        - opening
+        - in
+        - out
+        - set
+      type: string
+      description: '* `opening` - opening
+
+        * `in` - in
+
+        * `out` - out
+
+        * `set` - set'
+    StockAdjustmentRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/StockScopeRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        batch:
+          type: string
+          minLength: 1
+          maxLength: 80
+        expiry:
+          type: string
+          format: date
+        serial:
+          type: string
+          minLength: 1
+          maxLength: 100
+        sku:
+          type: string
+          format: uuid
+        condition:
+          allOf:
+            - $ref: '#/components/schemas/StockConditionEnum'
+          default: sellable
+        expectedVersion:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+        kind:
+          $ref: '#/components/schemas/StockAdjustmentKindEnum'
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 24
+      required:
+        - commandId
+        - context
+        - expectedVersion
+        - kind
+        - quantity
+        - reason
+        - sku
+    StockBalanceDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        site:
+          type: string
+          format: uuid
+        sku:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        unit:
+          type: string
+        batch:
+          type: string
+          default: ''
+        expiry:
+          type: string
+          format: date
+          nullable: true
+        serial:
+          type: string
+          default: ''
+        condition:
+          type: string
+          maxLength: 16
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        eligible:
+          type: boolean
+          readOnly: true
+      required:
+        - code
+        - condition
+        - eligible
+        - id
+        - name
+        - site
+        - sku
+        - unit
+    StockComparisonLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        unit:
+          type: string
+        received:
+          type: string
+        invoiced:
+          type: string
+        agreedPaise:
+          type: string
+        rates:
+          type: string
+        invoiceLines:
+          type: string
+        receiptLines:
+          type: string
+        issues:
+          type: string
+      required:
+        - agreedPaise
+        - code
+        - id
+        - invoiceLines
+        - invoiced
+        - issues
+        - rates
+        - receiptLines
+        - received
+        - unit
+    StockConditionEnum:
+      enum:
+        - sellable
+        - quarantined
+        - damaged
+      type: string
+      description: '* `sellable` - sellable
+
+        * `quarantined` - quarantined
+
+        * `damaged` - damaged'
+    StockCountDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        state:
+          type: string
+          default: pending
+          maxLength: 16
+        reason:
+          type: string
+          maxLength: 240
+        decision:
+          type: string
+          maxLength: 240
+        requestedBy:
+          type: string
+        reviewedBy:
+          type: string
+          nullable: true
+          default: ''
+        reviewedAt:
+          type: string
+          format: date-time
+          nullable: true
+        requester:
+          type: string
+          format: uuid
+        reviewer:
+          type: string
+          format: uuid
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockCountResult'
+        balance:
+          $ref: '#/components/schemas/StockBalanceDetail'
+        expected:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        observed:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        expected_version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+      required:
+        - balance
+        - created_at
+        - expected
+        - expected_version
+        - id
+        - lines
+        - observed
+        - reason
+        - requestedBy
+        - requester
+    StockCountEntryRequest:
+      type: object
+      properties:
+        batch:
+          type: string
+          minLength: 1
+          maxLength: 80
+        expiry:
+          type: string
+          format: date
+        serial:
+          type: string
+          minLength: 1
+          maxLength: 100
+        sku:
+          type: string
+          format: uuid
+        condition:
+          allOf:
+            - $ref: '#/components/schemas/StockConditionEnum'
+          default: sellable
+        expectedVersion:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+        note:
+          type: string
+          maxLength: 240
+      required:
+        - expectedVersion
+        - quantity
+        - sku
+    StockCountResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        balance:
+          $ref: '#/components/schemas/StockBalanceDetail'
+        expected:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        expected_version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        observed:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        variance:
+          type: string
+          readOnly: true
+        note:
+          type: string
+          maxLength: 240
+      required:
+        - balance
+        - expected
+        - expected_version
+        - id
+        - observed
+        - variance
+    StockCountSheetRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/StockScopeRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockCountEntryRequest'
+      required:
+        - commandId
+        - context
+        - lines
+        - reason
+    StockCountSubmissionRequest:
+      oneOf:
+        - $ref: '#/components/schemas/StockCountSheetRequest'
+        - $ref: '#/components/schemas/StockObservationRequest'
+    StockDecisionRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/StockScopeRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+      required:
+        - commandId
+        - context
+        - reason
+    StockDeliveryDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        line:
+          type: string
+          format: uuid
+        movement:
+          type: string
+          format: uuid
+        sku:
+          type: string
+          format: uuid
+        returnable:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+        unitPaise:
+          type: string
+        code:
+          type: string
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        batch:
+          type: string
+          default: ''
+        expiry:
+          type: string
+          format: date
+          nullable: true
+        serial:
+          type: string
+          default: ''
+        condition:
+          type: string
+      required:
+        - code
+        - condition
+        - id
+        - line
+        - movement
+        - quantity
+        - returnable
+        - sku
+        - unit
+        - unitPaise
+    StockDeliveryInputRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/StockScopeRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 80
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockDeliveryItemRequest'
+      required:
+        - commandId
+        - context
+        - lines
+        - reason
+        - reference
+    StockDeliveryItemRequest:
+      type: object
+      properties:
+        batch:
+          type: string
+          minLength: 1
+          maxLength: 80
+        expiry:
+          type: string
+          format: date
+        serial:
+          type: string
+          minLength: 1
+          maxLength: 100
+        line:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+        condition:
+          allOf:
+            - $ref: '#/components/schemas/StockConditionEnum'
+          default: sellable
+      required:
+        - line
+        - quantity
+    StockDeliverySubmissionRequest:
+      oneOf:
+        - $ref: '#/components/schemas/StockTransferDeliveryRequest'
+        - $ref: '#/components/schemas/StockTransferReceiptRequest'
+    StockDiscrepancyDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          type: string
+          maxLength: 12
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        actor:
+          type: string
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+        - actor
+        - created_at
+        - id
+        - kind
+        - quantity
+        - reason
+    StockDiscrepancyInputKindEnum:
+      enum:
+        - shortage
+        - damage
+        - excess
+      type: string
+      description: '* `shortage` - shortage
+
+        * `damage` - damage
+
+        * `excess` - excess'
+    StockDiscrepancyInputRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/StockScopeRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+        line:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/StockDiscrepancyInputKindEnum'
+      required:
+        - commandId
+        - context
+        - kind
+        - line
+        - quantity
+        - reason
+    StockDispositionRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/StockScopeRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+        target:
+          $ref: '#/components/schemas/StockTargetEnum'
+      required:
+        - commandId
+        - context
+        - quantity
+        - reason
+        - target
+    StockLineQuantityRequest:
+      type: object
+      properties:
+        line:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+      required:
+        - line
+        - quantity
+    StockMatchDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        draft:
+          type: string
+          format: uuid
+        draft_version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        receipt:
+          type: string
+          format: uuid
+        delivery:
+          type: string
+        reference:
+          type: string
+          maxLength: 80
+        orderReference:
+          type: string
+        site:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        state:
+          type: string
+          readOnly: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockComparisonLine'
+          readOnly: true
+      required:
+        - created_at
+        - delivery
+        - draft
+        - draft_version
+        - id
+        - lines
+        - orderReference
+        - receipt
+        - reference
+        - site
+        - state
+    StockMatchInputRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/StockScopeRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        draft:
+          type: string
+          format: uuid
+        draftVersion:
+          type: integer
+          minimum: 1
+        receipt:
+          type: string
+          format: uuid
+      required:
+        - commandId
+        - context
+        - draft
+        - draftVersion
+        - reason
+        - receipt
+    StockMovementDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        command:
+          type: string
+          format: uuid
+        actor:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        business_date:
+          type: string
+          format: date
+        balance:
+          type: string
+          format: uuid
+        site:
+          type: string
+          format: uuid
+        sku:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 80
+        batch:
+          type: string
+          default: ''
+        expiry:
+          type: string
+          format: date
+          nullable: true
+        serial:
+          type: string
+          default: ''
+        condition:
+          type: string
+        delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        kind:
+          type: string
+          maxLength: 24
+        reason:
+          type: string
+          maxLength: 240
+        ordinal:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        unit:
+          type: string
+          maxLength: 24
+        entered:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        baseUnit:
+          type: string
+        conversion:
+          type: string
+          format: uuid
+          nullable: true
+        count:
+          type: string
+          format: uuid
+          nullable: true
+        transfer:
+          type: string
+          format: uuid
+          nullable: true
+        reference:
+          type: string
+          default: ''
+          maxLength: 80
+      required:
+        - actor
+        - after
+        - balance
+        - baseUnit
+        - business_date
+        - code
+        - command
+        - condition
+        - created_at
+        - delta
+        - entered
+        - id
+        - kind
+        - ordinal
+        - reason
+        - site
+        - sku
+        - unit
+        - version
+    StockObservationRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/StockScopeRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        batch:
+          type: string
+          minLength: 1
+          maxLength: 80
+        expiry:
+          type: string
+          format: date
+        serial:
+          type: string
+          minLength: 1
+          maxLength: 100
+        sku:
+          type: string
+          format: uuid
+        condition:
+          allOf:
+            - $ref: '#/components/schemas/StockConditionEnum'
+          default: sellable
+        expectedVersion:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+      required:
+        - commandId
+        - context
+        - expectedVersion
+        - quantity
+        - reason
+        - sku
+    StockOrderDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        state:
+          type: string
+          maxLength: 16
+        reason:
+          type: string
+          maxLength: 240
+        decision:
+          type: string
+          maxLength: 240
+        requestedBy:
+          type: string
+        reviewedBy:
+          type: string
+          nullable: true
+          default: ''
+        reviewedAt:
+          type: string
+          format: date-time
+          nullable: true
+        requester:
+          type: string
+          format: uuid
+        reviewer:
+          type: string
+          format: uuid
+          nullable: true
+        site:
+          type: string
+          format: uuid
+        supplier:
+          type: string
+          format: uuid
+        supplier_name:
+          type: string
+          maxLength: 180
+        reference:
+          type: string
+          maxLength: 80
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockOrderLineDetail'
+      required:
+        - created_at
+        - id
+        - lines
+        - reason
+        - reference
+        - requestedBy
+        - requester
+        - site
+        - supplier
+        - supplier_name
+    StockOrderInputRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/StockScopeRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 80
+        supplier:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockOrderItemRequest'
+      required:
+        - commandId
+        - context
+        - lines
+        - reason
+        - reference
+        - supplier
+    StockOrderItemRequest:
+      type: object
+      properties:
+        sku:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+        unitPaise:
+          type: string
+          pattern: ^[0-9]{1,16}$
+          description: INR paise, up to 9007199254740991.
+      required:
+        - quantity
+        - sku
+        - unitPaise
+    StockOrderLineDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 80
+        sku:
+          type: string
+          format: uuid
+        unit:
+          type: string
+          maxLength: 24
+        tracking:
+          type: string
+        expiryTracking:
+          type: boolean
+        ordered:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        received:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        unit_paise:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,0})?$
+        tax_mode:
+          type: string
+          maxLength: 10
+        tax_code:
+          type: string
+          maxLength: 12
+        gst:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+      required:
+        - code
+        - expiryTracking
+        - id
+        - ordered
+        - sku
+        - tax_mode
+        - tracking
+        - unit
+        - unit_paise
+    StockPaginatedBalanceDetailList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockBalanceDetail'
+    StockPaginatedCountDetailList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockCountDetail'
+    StockPaginatedMatchDetailList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockMatchDetail'
+    StockPaginatedMovementDetailList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockMovementDetail'
+    StockPaginatedOrderDetailList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockOrderDetail'
+    StockPaginatedReceiptDetailList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockReceiptDetail'
+    StockPaginatedReconciliationDetailList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockReconciliationDetail'
+    StockPaginatedReturnDetailList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockReturnDetail'
+    StockPaginatedSiteDetailList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockSiteDetail'
+    StockPaginatedTransferDetailList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockTransferDetail'
+    StockReceiptDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        site:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          maxLength: 80
+        order:
+          type: string
+          format: uuid
+        orderReference:
+          type: string
+        supplier:
+          type: string
+          format: uuid
+        supplier_name:
+          type: string
+        command:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        reason:
+          type: string
+          maxLength: 240
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockDeliveryDetail'
+      required:
+        - command
+        - created_at
+        - id
+        - lines
+        - order
+        - orderReference
+        - reason
+        - reference
+        - site
+        - supplier
+        - supplier_name
+    StockReceivedLineRequest:
+      type: object
+      properties:
+        line:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 24
+      required:
+        - line
+        - quantity
+    StockReconciliationDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        site:
+          type: string
+          format: uuid
+        sku:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        unit:
+          type: string
+        batch:
+          type: string
+          default: ''
+        expiry:
+          type: string
+          format: date
+          nullable: true
+        serial:
+          type: string
+          default: ''
+        condition:
+          type: string
+          maxLength: 16
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        eligible:
+          type: boolean
+          readOnly: true
+        ledger:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,24}(?:\.\d{0,6})?$
+        legs:
+          type: integer
+        latest:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        transit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,24}(?:\.\d{0,6})?$
+        discrepancy:
+          type: boolean
+      required:
+        - code
+        - condition
+        - discrepancy
+        - eligible
+        - id
+        - latest
+        - ledger
+        - legs
+        - name
+        - site
+        - sku
+        - transit
+        - unit
+    StockReturnDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        state:
+          type: string
+          maxLength: 16
+        reason:
+          type: string
+          maxLength: 240
+        decision:
+          type: string
+          maxLength: 240
+        requestedBy:
+          type: string
+        reviewedBy:
+          type: string
+          nullable: true
+          default: ''
+        reviewedAt:
+          type: string
+          format: date-time
+          nullable: true
+        requester:
+          type: string
+          format: uuid
+        reviewer:
+          type: string
+          format: uuid
+          nullable: true
+        site:
+          type: string
+          format: uuid
+        supplier:
+          type: string
+          format: uuid
+        supplier_name:
+          type: string
+        order:
+          type: string
+          format: uuid
+        orderReference:
+          type: string
+        reference:
+          type: string
+          maxLength: 80
+        receipt:
+          type: string
+          format: uuid
+        delivery:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockReturnedItem'
+      required:
+        - created_at
+        - delivery
+        - id
+        - lines
+        - order
+        - orderReference
+        - reason
+        - receipt
+        - reference
+        - requestedBy
+        - requester
+        - site
+        - supplier
+        - supplier_name
+    StockReturnInputRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/StockScopeRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        receipt:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 80
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockReturnItemRequest'
+      required:
+        - commandId
+        - context
+        - lines
+        - reason
+        - receipt
+        - reference
+    StockReturnItemRequest:
+      type: object
+      properties:
+        original:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+        condition:
+          $ref: '#/components/schemas/StockConditionEnum'
+      required:
+        - original
+        - quantity
+    StockReturnedItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        original:
+          type: string
+          format: uuid
+        sku:
+          type: string
+          format: uuid
+        code:
+          type: string
+        unit:
+          type: string
+        unitPaise:
+          type: string
+        batch:
+          type: string
+          default: ''
+        serial:
+          type: string
+          default: ''
+        expiry:
+          type: string
+          format: date
+          nullable: true
+        condition:
+          type: string
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        movement:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+        - code
+        - condition
+        - id
+        - original
+        - quantity
+        - sku
+        - unit
+        - unitPaise
+    StockScopeRequest:
+      type: object
+      properties:
+        branch:
+          type: string
+          format: uuid
+        site:
+          type: string
+          format: uuid
+        terminal:
+          type: string
+          format: uuid
+      required:
+        - branch
+        - site
+    StockSiteDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        code:
+          type: string
+          maxLength: 32
+        branch:
+          type: string
+          format: uuid
+        warehouse:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+        - branch
+        - code
+        - id
+        - name
+    StockTargetEnum:
+      enum:
+        - sellable
+        - quarantined
+        - damaged
+        - written_off
+      type: string
+      description: '* `sellable` - sellable
+
+        * `quarantined` - quarantined
+
+        * `damaged` - damaged
+
+        * `written_off` - written_off'
+    StockTransferApprovalRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/StockScopeRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockLineQuantityRequest'
+      required:
+        - commandId
+        - context
+        - reason
+    StockTransferDeliveryRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/StockScopeRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 80
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockReceivedLineRequest'
+      required:
+        - commandId
+        - context
+        - lines
+        - reason
+        - reference
+    StockTransferDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        state:
+          type: string
+          maxLength: 16
+        reason:
+          type: string
+          maxLength: 240
+        decision:
+          type: string
+          maxLength: 240
+        requestedBy:
+          type: string
+        reviewedBy:
+          type: string
+          nullable: true
+          default: ''
+        reviewedAt:
+          type: string
+          format: date-time
+          nullable: true
+        requester:
+          type: string
+          format: uuid
+        reviewer:
+          type: string
+          format: uuid
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockTransferResult'
+        source:
+          $ref: '#/components/schemas/StockBalanceDetail'
+        destination:
+          type: string
+          format: uuid
+        expected_version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        requested:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        received:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        in_transit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+      required:
+        - created_at
+        - destination
+        - expected_version
+        - id
+        - lines
+        - reason
+        - requested
+        - requestedBy
+        - requester
+        - source
+    StockTransferEntryRequest:
+      type: object
+      properties:
+        source:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+        expectedVersion:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 1
+          format: int64
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 24
+      required:
+        - expectedVersion
+        - quantity
+        - source
+    StockTransferInputRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/StockScopeRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+        source:
+          type: string
+          format: uuid
+        destination:
+          type: string
+          format: uuid
+        expectedVersion:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 1
+          format: int64
+      required:
+        - commandId
+        - context
+        - destination
+        - expectedVersion
+        - quantity
+        - reason
+        - source
+    StockTransferReceiptRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/StockScopeRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 80
+      required:
+        - commandId
+        - context
+        - quantity
+        - reason
+        - reference
+    StockTransferResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        source:
+          $ref: '#/components/schemas/StockBalanceDetail'
+        expected_version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        entered:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+          nullable: true
+        enteredUnit:
+          type: string
+          readOnly: true
+        requested:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        approved:
+          type: string
+          nullable: true
+          readOnly: true
+        dispatched:
+          type: string
+          readOnly: true
+        in_transit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        received:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,6})?$
+        discrepancies:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockDiscrepancyDetail'
+      required:
+        - approved
+        - discrepancies
+        - dispatched
+        - enteredUnit
+        - expected_version
+        - id
+        - requested
+        - source
+    StockTransferSheetRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/StockScopeRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        destination:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockTransferEntryRequest'
+      required:
+        - commandId
+        - context
+        - destination
+        - lines
+        - reason
+    StockTransferSubmissionRequest:
+      oneOf:
+        - $ref: '#/components/schemas/StockTransferSheetRequest'
+        - $ref: '#/components/schemas/StockTransferInputRequest'
     FinanceAccountDetail:
       type: object
       properties:

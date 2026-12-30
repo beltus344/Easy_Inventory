@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from apps.access.policy import actions, branches, warehouses
+from apps.access.policy import actions, branches, sites, warehouses
 from apps.accounts.models import User
 from apps.audit.models import AuditEvent
 from apps.business.models import Installation, Site, TerminalSite
@@ -51,6 +51,8 @@ def authorize(user, required, context):
 
 
 def reauthorize(user, command):
+    if command.other_site_id and not sites(user).filter(pk=command.other_site_id).exists():
+        raise PermissionDenied()
     if user.pk != command.actor_id:
         raise PermissionDenied()
     authorize(
@@ -81,7 +83,17 @@ def lock_key(key):
 
 @transaction.atomic
 def execute(
-    request, operation, required, values, apply, *, target=None, version=None, created=False
+    request,
+    operation,
+    required,
+    values,
+    apply,
+    *,
+    target=None,
+    version=None,
+    created=False,
+    other_site=None,
+    reason="",
 ):
     command_id = values.pop("commandId", None)
     try:
@@ -95,6 +107,8 @@ def execute(
     if not actor.is_active or actor.auth_epoch != request.user.auth_epoch:
         raise PermissionDenied()
     authorize(actor, required, context)
+    if other_site and not sites(actor).filter(pk=other_site).exists():
+        raise PermissionDenied()
     installation = Installation.objects.get(completed_at__isnull=False)
     envelope = [1, operation, target, version, context, values]
     canonical = json.dumps(
@@ -169,6 +183,8 @@ def execute(
         business_date=timezone.localdate(),
         branch_id=context.get("branch"),
         site_id=context.get("site"),
+        other_site_id=other_site,
+        reason=reason,
         terminal_id=context.get("terminal"),
     )
     AuditEvent.objects.bulk_create(

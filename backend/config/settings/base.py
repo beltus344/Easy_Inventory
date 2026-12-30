@@ -68,6 +68,8 @@ INSTALLED_APPS = [
     "apps.suppliers",
     "apps.accounting",
     "apps.billing",
+    "apps.inventory",
+    "apps.purchases",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -90,7 +92,7 @@ REST_FRAMEWORK = {
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "Easy Inventory foundation",
-    "VERSION": "0.14.3",
+    "VERSION": "0.14.4b",
     "ENUM_NAME_OVERRIDES": {
         "AccountKind": "apps.accounting.models.KINDS",
         "DocumentKind": "apps.business.models.DOCUMENT_KINDS",

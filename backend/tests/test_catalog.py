@@ -429,12 +429,34 @@ def test_entire_published_contract():
     }
     assert len(previous) == 66
     assert len(published) == 92
+    stock = {
+        ("/api" + path, method)
+        for path, ops in doc["paths"].items()
+        for method, op in ops.items()
+        if op.get("x-implementation") == "django-14.4"
+    }
+    assert len(stock) == 21 and not stock & published
+    published |= stock
+    additions = {
+        ("/api" + path, method)
+        for path, ops in doc["paths"].items()
+        for method, op in ops.items()
+        if op.get("x-implementation") == "django-14.4b"
+    }
+    assert len(additions) == 8 and not additions & published
+    published |= additions
+    validate_schema(doc)
     assert published == {(path, method) for path, ops in schema["paths"].items() for method in ops}
     for path, method in published:
         actual = schema["paths"][path][method]
         stated = doc["paths"][path[4:]][method]
         assert set(actual["responses"]) <= set(stated["responses"])
-        if method != "get" and stated["x-implementation"] in {"django-14.2", "django-14.3"}:
+        if method != "get" and stated["x-implementation"] in {
+            "django-14.2",
+            "django-14.3",
+            "django-14.4",
+            "django-14.4b",
+        }:
             assert {"$ref": "#/components/parameters/Csrf"} in stated["parameters"]
             if not path.endswith("/import-preview/"):
                 assert {"$ref": "#/components/parameters/Idempotency"} in stated["parameters"]

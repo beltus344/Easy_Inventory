@@ -3,6 +3,7 @@ from uuid import uuid4
 import pytest
 from django.db import connection, transaction
 from django.db.migrations.executor import MigrationExecutor
+from django.utils import timezone
 
 
 @pytest.mark.django_db(transaction=True)
@@ -58,8 +59,92 @@ def test_catalog_migrations(upgrade):
                 base_unit=apps.get_model("products", "Unit").objects.get(code="pcs"),
             )
             executor = MigrationExecutor(connection)
+        drafts = [target for target in catalog if target[0] not in ("accounts", "business")] + [
+            ("accounts", "0006_finance_grants"),
+            ("business", "0003_documentpolicy_numberseries"),
+            ("accounting", "0004_chart_guards"),
+            ("billing", "0002_integrity"),
+        ]
+        if upgrade:
+            executor.migrate(drafts)
+            assert len(connection.introspection.table_names()) == 47
+            executor = MigrationExecutor(connection)
+        if upgrade:
+            old = executor.migrate(
+                [
+                    ("inventory", "0003_seal_effects"),
+                    ("accounts", "0008_stock_grants"),
+                    ("sessions", "0001_initial"),
+                    ("access", "0003_scope"),
+                ]
+            ).apps
+            assert len(connection.introspection.table_names()) == 57
+            now = timezone.now()
+            company = old.get_model("business", "Installation").objects.create(
+                activation_digest="fixture", expires_at=now
+            )
+            sites = []
+            for code in ["ORIGIN", "TARGET"]:
+                branch = old.get_model("business", "Branch").objects.create(
+                    installation_id=company.pk, code=code
+                )
+                sites.append(
+                    old.get_model("business", "Site").objects.create(branch=branch, code=code)
+                )
+            bucket = old.get_model("inventory", "Balance").objects.create(
+                site_id=sites[0].pk,
+                sku_id=old.get_model("products", "SKU").objects.get(code="A1").pk,
+                condition="sellable",
+            )
+
+            def submission(operation):
+                return old.get_model("commands", "Command").objects.create(
+                    id=uuid4(),
+                    actor_id=user.pk,
+                    installation_id=company.pk,
+                    operation=operation,
+                    required_actions=[],
+                    result={},
+                    state="saved",
+                    http_status=201,
+                    created_at=now,
+                    completed_at=now,
+                    business_date=now.date(),
+                    site_id=sites[0].pk,
+                    branch_id=sites[0].branch_id,
+                )
+
+            legacy = old.get_model("inventory", "Transfer").objects.create(
+                source_id=bucket.pk,
+                destination_id=sites[1].pk,
+                submitted_id=submission("stock.transfer.request").pk,
+                expected_version=1,
+                requested=3,
+            )
+            count = old.get_model("inventory", "StockCount").objects.create(
+                balance_id=bucket.pk,
+                expected_version=1,
+                expected=0,
+                observed=4,
+                submitted_id=submission("stock.count").pk,
+            )
+            executor = MigrationExecutor(connection)
         apps = executor.migrate(executor.loader.graph.leaf_nodes()).apps
-        assert len(connection.introspection.table_names()) == 47
+        assert len(connection.introspection.table_names()) == 61
+        if upgrade:
+            upgraded = apps.get_model("inventory", "Transfer").objects.get(pk=legacy.pk)
+            assert (
+                upgraded.position == 1
+                and upgraded.requested == 3
+                and upgraded.submitted_id == legacy.submitted_id
+            )
+            assert apps.get_model("inventory", "StockCount").objects.get(pk=count.pk).observed == 4
+        assert (
+            apps.get_model("auth", "Group")
+            .objects.get(name="Manager")
+            .permissions.filter(codename="transfer_approve")
+            .exists()
+        )
         assert (
             apps.get_model("auth", "Group")
             .objects.get(name="Business Owner")
@@ -76,6 +161,9 @@ def test_catalog_migrations(upgrade):
             )
             for app, model in [("customers", "Customer"), ("suppliers", "Supplier")]:
                 assert apps.get_model(app, model).objects.get().party_id == party.pk
+            executor = MigrationExecutor(connection)
+            executor.migrate([*drafts, ("inventory", None), ("purchases", None)])
+            assert len(connection.introspection.table_names()) == 47
             executor = MigrationExecutor(connection)
             executor.migrate([*catalog, ("billing", None), ("accounting", None)])
             assert len(connection.introspection.table_names()) == 38
