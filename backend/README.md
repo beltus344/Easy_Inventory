@@ -1,6 +1,6 @@
 # Easy Inventory backend
 
-Django runs as a single WSGI application for one business. Phase 14.1 covers private setup, sessions, delegated access and assigned locations. Phase 14.2 adds catalog and contact records with transactional commands. Phase 14.3 adds accounting configuration and financial drafts. The [API specification](../docs/backend-handoff/API_SPECIFICATION.yaml) marks implemented operations with `x-implementation` values `django-14.1`, `django-14.2` and `django-14.3`. Other modules remain proposals or simulations.
+Django runs as a single WSGI application for one business. Phase 14.1 covers private setup, sessions, delegated access and assigned locations. Phase 14.2 adds catalog and contact records with transactional commands. Phase 14.3 adds accounting configuration and financial drafts. Phases 14.4 and 14.4B add quantity-based inventory, multi-line counts and transfers, purchasing, physical returns and supplier draft comparison. The [API specification](../docs/backend-handoff/API_SPECIFICATION.yaml) marks implemented operations with `x-implementation` values `django-14.1`, `django-14.2`, `django-14.3`, `django-14.4` and `django-14.4b`. Other modules remain proposals or simulations.
 
 ## Native macOS setup
 
@@ -99,7 +99,7 @@ Read the code privately from that file and enter it at [setup](http://127.0.0.1:
 - Email addresses are trimmed and lowercased in full. PostgreSQL checks canonical form and uniqueness. Django handles password hashing, validation and expiring reset codes. In development, read the latest private reset mail and enter the code on the reset screen within 30 minutes. Delete spent test mail locally.
 - Database-backed limits count failed or pending logins per identity over 15 minutes. Login, reset, change and installer claim allow five attempts per identifier, recovery requests three. Each action has a further limit of 50 per observed source address in the same window. Review trusted proxy addressing, email delivery and denial-of-service controls before release.
 - Application Super Admin and Business Owner may delegate Business Admin and lower roles. Business Admin may delegate Manager, Accountant, Inventory Manager, Cashier and Employee. Employee is self-service only and assigned alone. Direct account permissions are resolved separately. No role enables financial commands. Lists omit accounts with permissions, roles or grants outside the operator's scope. User administration is API-only in this phase.
-- Access PATCH replaces all assignments and requires the current version. Branch grants expose the shop. Warehouses additionally require explicit warehouse grants and active sites. Branch access alone never reveals warehouse sites. There is no terminal or stock mutation API.
+- Access PATCH replaces all assignments and requires the current version. Branch grants expose the shop. Warehouses additionally require explicit warehouse grants and active sites. Branch access alone never reveals warehouse sites. Terminal enrollment remains unavailable.
 
 ## Catalog and contacts
 
@@ -118,7 +118,7 @@ Use `/api/v2/` with the existing session and CSRF header. Products, categories, 
 
 **Writes.** Use one fresh UUID for `commandId` and `Idempotency-Key` per logical mutation. For PATCH and changes to SKU prices, conversions and barcodes send the current version in `If-Match`. Archive takes `version` and `reason` in the body. A successful response includes the resource ID and version. After a lost response, retry identical input and headers or query `commands/{id}/`. A changed request under the same key returns 409. A stale version returns 412. Reload, review and submit any corrected command with a new UUID. The client retains uncertain retries in memory only. Existing IndexedDB v2 records never feed these endpoints.
 
-**Catalog.** Use integer paise strings for INR prices. History records the server time of a change. Purchase price is a reference. GST rates, HSN/SAC, inclusive or exclusive pricing, tracking, minimum and reorder quantities are configuration only. Enter quantities in the base unit with up to six decimal places. Conversions use a positive ratio to that base. Archive variants before their default SKU. Retired codes stay reserved. Contact codes can be generated automatically. Matching name and phone, an existing email or a matching GSTIN requires review. Account balances, stock availability and transaction histories are unavailable.
+**Catalog.** Use integer paise strings for INR prices. History records the server time of a change. Purchase price is a reference. GST rates, HSN/SAC, inclusive or exclusive pricing, minimum and reorder quantities are configuration only. Enter quantities in the base unit with up to six decimal places. Conversions use a positive ratio to that base. Archive variants before their default SKU. Retired codes stay reserved. Contact codes can be generated automatically. Matching name and phone, an existing email or a matching GSTIN requires review. Account balances remain unavailable. Stock history fixes the base unit and tracking rules.
 
 **CSV.** Download the connected product template. Use rupees with up to two decimal places, active unit codes and a text barcode column. Preview up to 100 rows and 250,000 characters. Import validates the batch again and saves all rows in a single transaction. Export includes basic fields and the primary barcode for up to 1,000 active SKUs. Use category or brand filters on the API to narrow a larger export. CSV is unsuitable for full backups. Barcode preview uses the browser print dialog. Printer compatibility requires physical testing.
 
@@ -139,9 +139,29 @@ Supply `context.branch` for draft writes and series registration. Drafts cannot 
 
 Super Admin and Business Owner manage configuration, drafts and financial audit. Business Admin and Accountant read the chart and periods and manage branch drafts. Other roles have no default finance access. Every role is denied posting, reversal and issuance. These are conservative development grants pending separation-of-duty review. See [financial boundaries](../docs/database/FINANCIAL_TRANSACTION_DESIGN.md#phase-143-draft-boundaries).
 
+## Inventory and purchasing
+
+Use the same session, CSRF, UUID replay and conflict rules as [catalog writes](#catalog-and-contacts). The [contract](../docs/backend-handoff/API_SPECIFICATION.yaml) marks 21 operations with `django-14.4` and eight with `django-14.4b` (121 implemented overall). All writes require a reason and `context` with `branch` and `site` UUIDs. Each command against an existing resource URL requires its current `If-Match` version. Lists support scope, search and pagination. Omit `site` only to read across assignments. Quantities are fixed-point strings with at most six decimal places and must fit the base unit scale. Keep leading zeros in serial and batch identifiers.
+
+|Assigned role|Stock and purchasing actions|
+|---|---|
+|Super Admin, Business Owner, Business Admin, Manager|Operational access plus approval, reconciliation and physical disposition. A submitter cannot approve their own order, return, transfer or count.|
+|Inventory Manager|Read, open, adjust, count, request, dispatch and receive transfers. Submit orders and returns and receive purchases.|
+|Accountant|Read stock and purchases.|
+|Cashier, Employee|No access to these endpoints.|
+
+- Read `inventory/sites/` before selecting a location, including when it has no balances. `inventory/balances/` accepts `sku` and `eligible=true` for available stock. `inventory/movements/` includes signed changes, reasons, command IDs and resulting balances. Use `expectedVersion` on observations and adjustments, zero only for a new balance. `inventory/adjustments/` accepts `opening`, `in`, `out` or `set` with an optional configured unit code. The disposition action uses paired physical movements.
+- Submit 1–100 distinct `lines` to `inventory/counts/` (SKU, condition, tracking fields, expectedVersion, observed quantity and optional note) or `inventory/transfers/` (source balance, expectedVersion, quantity and optional unit, with a shared destination). Legacy single-line forms still work. Use the document ID and version for subsequent commands. Cancel and recount on drift.
+- Approve and dispatch at the source. Approval accepts all requested amounts by default or a positive base quantity per line up to the requested amount. Receive selected lines at the destination with one new reference per delivery across the document. Both site grants must remain current. Use `discrepancy/` there against an outstanding line with a base quantity, reason and shortage, damage or excess. Reports leave transit open. Review `inventory/reconciliation/?issues=true` for ledger differences.
+- For future selling lookups, combine an assigned `site`, exact `barcode` or `sku` and `eligible=true` on balances. Read active products, valid conversions and applicable prices separately. The response is a snapshot, never a reservation. A future checkout will need terminal authorization and fresh transactional checks.
+- POST to `purchases/` with supplier, reference and 1–100 lines. Use one line per SKU with base quantity and `unitPaise`. Approval adds no stock. Receive against the order using line IDs, splitting batches or serials as needed. Use one unique reference per supplier delivery. Review `purchases/receipts/` for physical receipts. References are uppercase after normalization. Cancel before dispatch or first delivery. Once partly received, the outstanding obligation remains open.
+- Submit `purchases/returns/` against a receipt with a unique reference and original receipt line IDs. Use base quantities and, if reclassified, the current physical condition. Pending claims reduce the returnable quantity. Cancelling a pending request releases the claim. A different user approves and deducts stock atomically. Both steps require stock adjustment authority plus the respective purchase permission.
+- Use `purchases/matches/` with receipt, supplier invoice draft ID and draftVersion. Purchase, supplier, cost and document reads are required, plus document write to compare. Review the saved comparison under Matches. Changed drafts supersede previous comparisons. Correct the draft and compare again. One complete receipt per invoice is supported.
+- See [ledger guarantees and limits](../docs/database/INVENTORY_LEDGER_DESIGN.md#phase-144-connected-operations). Connected POS checkout, supplier credit, payables, settlement, valuation, GST issue and financial write-offs remain disabled.
+
 ## Schema and limits
 
-The migrated database has 47 tables including Django infrastructure and 40 applied migrations. Phase 14.3 adds nine tables and nine migrations. Reference data includes five unit codes and four price lists. Migration does not complete installation.
+The migrated database has 61 tables including Django infrastructure and 52 applied migrations. Phase 14.4 added ten tables and nine migrations. Phase 14.4B added four tables and three migrations. Reference data includes five unit codes and four price lists. Migration does not complete installation.
 
 |Owner|Tables|
 |---|---|
@@ -155,12 +175,14 @@ The migrated database has 47 tables including Django infrastructure and 40 appli
 |Accounting|`accounting_account`, `accounting_period`, `accounting_journal`, `accounting_journalline`|
 |Document configuration|`business_documentpolicy`, `business_numberseries`|
 |Billing|`billing_document`, `billing_documentline`, `billing_snapshot`|
+|Inventory|`inventory_lot`, `inventory_serial`, `inventory_balance`, `inventory_movement`, `inventory_stockcount`, `inventory_transfer`, `inventory_transferdiscrepancy`|
+|Purchases|`purchases_purchaseorder`, `purchases_orderline`, `purchases_receipt`, `purchases_receiptline`, `purchases_purchasereturn`, `purchases_returnline`, `purchases_invoicematch`|
 
-A year ends at the exclusive anniversary boundary. GSTIN format and receipt preferences are identity and configuration only. Authorization for terminal use, statutory processing, ledgers, sale commands and synchronization are outside this phase. The application records request IDs, actor and affected entity IDs. Failed login identifiers are keyed digests. Audit records are append-oriented. Privileged database writes and bulk ORM operations can bypass application protections.
+A year ends at the exclusive anniversary boundary. GSTIN format and receipt preferences are identity and configuration only. Authorization for terminal use, statutory processing, financial ledgers, sale commands and synchronization are outside this phase. The application records request IDs, actor and affected entity IDs. Failed login identifiers are keyed digests. Audit records are append-oriented. Privileged database writes and bulk ORM operations can bypass application protections.
 
 ## Verification
 
-Run inside `backend/` with the virtual environment active. Pytest uses real PostgreSQL and a pre-provisioned test database. Transaction tests flush **test data only**. Keep the test database disposable and never point it at a business installation. The connected test starts temporary loopback servers and a fresh Chrome profile. It requires the [frontend toolchain](../README.md#run-in-a-browser-with-sample-data), installed frontend dependencies and Chrome. Run the separate mock Playwright suite afterwards to avoid concurrent browser load. Migration tests use rollback-only schemas in the test database for fresh creation, upgrades through Phases 14.1 and 14.2 and reversal. Never reverse a populated catalog to test a migration.
+Run inside `backend/` with the virtual environment active. Pytest uses real PostgreSQL and a pre-provisioned test database. Transaction tests flush **test data only**. Keep the test database disposable and never point it at a business installation. The connected test starts temporary loopback servers and a fresh Chrome profile. It requires the [frontend toolchain](../README.md#run-in-a-browser-with-sample-data), installed frontend dependencies and Chrome. Run the separate mock Playwright suite afterwards to avoid concurrent browser load. Migration tests use rollback-only schemas in the test database for fresh creation, upgrades through Phases 14.1, 14.2 and 14.3 and reversal. Never reverse a populated catalog to test a migration.
 
 ```sh
 python manage.py check

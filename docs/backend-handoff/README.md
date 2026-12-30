@@ -1,6 +1,6 @@
 # Backend handoff
 
-**Proposal only.** The existing frontend remains independently runnable. There is no backend package, Python environment, Django project, database migration, broker, worker or device service in the repository. Review [Phase 12 acceptance](../../frontend/docs/phase-12/FRONTEND_ACCEPTANCE_REPORT.md) and [earlier repository checks](FRONTEND_ACCEPTANCE.md) before integration planning.
+**Current implementation.** See the [Django guide](../../backend/README.md) and the operations marked `x-implementation` in the [API specification](API_SPECIFICATION.yaml). The remaining Phase 12 plans below are historical proposals. The frontend remains independently runnable. Review [Phase 12 acceptance](../../frontend/docs/phase-12/FRONTEND_ACCEPTANCE_REPORT.md) and [earlier repository checks](FRONTEND_ACCEPTANCE.md) before integration planning.
 
 ## Phase 12 package
 

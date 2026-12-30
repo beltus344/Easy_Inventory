@@ -2,7 +2,7 @@
 
 Easy Inventory is an inventory, point of sale and billing application for Indian businesses. The frontend supports local evaluation with sample records, simulated payments and devices, and offline checkout during an active session.
 
-**Phase 14.3 adds [accounting and billing drafts](backend/README.md#accounting-and-billing) to connected mode.** Django and PostgreSQL also support private installation, sign-in, account recovery, assigned locations, delegated user administration, the catalog and contact directories. Stock, purchasing, POS, payments, invoice issuance and financial posting remain unavailable in connected mode. Keep real sales, customer records and production credentials out of development.
+**Phase 14.4B extends connected [inventory and purchasing](backend/README.md#inventory-and-purchasing).** Django and PostgreSQL also support private installation, sign-in, account recovery, assigned locations, delegated user administration, the catalog, contacts, accounting and billing drafts. POS, payments, invoice issuance, valuation and financial posting remain unavailable in connected mode. Keep real sales, customer records and production credentials out of development.
 
 The [frontend acceptance report](frontend/docs/phase-12/FRONTEND_ACCEPTANCE_REPORT.md) and [Phase 13 architecture](docs/phase-13/ARCHITECTURE_REPORT.md) are historical references. See the [decision register](docs/architecture/ARCHITECTURE_DECISIONS.md) for approvals and the [API specification](docs/backend-handoff/API_SPECIFICATION.yaml) for implemented operations. Further modules require separate approval.
 
@@ -48,6 +48,10 @@ Use a separate browser profile. For a new installation follow the [operator proc
 
 With an authorized account, open **Categories** to manage categories, brands, units and tax classes. Use **Products** for variants, pricing, labels and CSV tools. **Customers** and **Suppliers** manage contacts. These pages use the [resource APIs](backend/README.md#catalog-and-contacts). They require a live connection. Existing EasyInventoryDB v2 demo data and pending sales stay in the browser.
 
+The Business Owner can open **Settings → Create user** to configure a second reviewer. Assign **Manager**, the branch and any relevant warehouses, including both sides of a transfer. Use a separate profile to sign in as the reviewer. Individual accounts must have distinct operators. Access changes sign out the affected account. These are sign-in accounts, independent of employee and payroll records.
+
+In **Inventory**, select the shop or warehouse. Use **Opening stock** once per stock identity and **Adjust** on an existing balance. Choose **Count** or **Transfer** on a balance and use **Add stock line** for more items. **Counts** and **Transfers** require an independent reviewer. Dispatch at the source, then switch to the destination to receive all or part of the shipment. In **Purchases**, submit an order against an active supplier. Have a second authorized user approve it, then record each delivery with a unique supplier reference. Use **Reconciliation** for read-only checks. In **Receipts**, choose **Return goods** for independent approval or **Match invoice** to compare a draft from Billing with one delivery. Refresh to see another user's decisions. See [roles and operational limits](backend/README.md#inventory-and-purchasing).
+
 An authorized owner can create accounts and a period under **Accounting**, then enter balanced journal drafts. Under **Billing**, save unnumbered drafts, configure print layouts or register an inactive series. Use the assigned branch for each draft. No financial report is available until posting policies have been approved and implemented.
 
 ## Commands
@@ -67,6 +71,8 @@ Run these commands inside `frontend/`. The repository root has no package manage
 |`npm run preview`|Preview the latest production build locally. Sign-in requires a server.|
 
 Playwright starts or reuses development on `127.0.0.1:5184` and preview on `127.0.0.1:4184`. Keep the two worker origins separate. Use `PW_CHANNEL` for another installed supported Chromium channel.
+
+The connected Chrome check runs inside backend pytest with its own test data and local Vite server. Run the browser suites sequentially for diagnosis. Passive save notifications now allow clicks on the navigation underneath them. The connected test checks restored location data, URLs and headings separately. Earlier intermittent route-heading delays have no confirmed single cause. Keep traces from failed runs and check the destination URL, session response and worker origin before retrying.
 
 ## Repository map
 

@@ -51,3 +51,21 @@ The [draft boundary](../database/FINANCIAL_TRANSACTION_DESIGN.md#phase-143-draft
 |D04|Reuse the configured financial year, create explicit periods and start with an empty chart. Draft journal lines must balance.|Approve year boundaries, recognition dates, chart and control mappings, opening balances, period close and independent reopening authority. Prefer linked, equal-and-opposite reversals over amendments. Ledger posting and corrections stay blocked.|
 |D03, D05|Register inactive business or registration series. Store print preferences separately. Test counters and frozen estimates in isolation.|Confirm GST registration ownership, permitted formats and scopes, gap review, corrections, cancellation and linked credit/debit note eligibility before activating any stream. Drafts have no fiscal number.|
 |D09|Default grants distinguish financial setup, branch drafts and scoped audit. See [roles](../../backend/README.md#accounting-and-billing).|Review maker and approver separation and branch authority before adding any post, issue, reverse or reopen action. No existing role has these powers.|
+
+## Phase 14.4B inventory decisions
+
+The [connected ledger](../database/INVENTORY_LEDGER_DESIGN.md#phase-144-connected-operations) uses a shared submission command as the document key. This preserves prior single-line IDs, replay keys and movement links. A different authorized person reviews orders, transfers, counts and returns. Adjustments use explicit permissions and a reason. An incident records evidence only. Settlement of shortages and losses requires a separate policy.
+
+Supplier comparison covers one entire receipt and one supplier draft revision in the same branch. The service checks supplier identity and duplicate invoice references, then compares quantities, units and agreed rates by SKU. Discounts require review. A later draft version supersedes the comparison. Split invoices, combined receipts, credit notes and recognition of liability need approval.
+
+Moving weighted average remains a candidate. The following decisions block authoritative valuation.
+
+|Area|Policy required|
+|---|---|
+|Pool and opening stock|Choose installation, registration or site scope per SKU and approve evidence for opening quantities and unit costs.|
+|Acquisition|Specify purchase discount allocation, freight and landed cost allocation and exclusion of recoverable GST.|
+|Returns and transfers|Decide original versus current cost on purchase returns and how value follows dispatched, in-transit and received units.|
+|Exceptions|Define treatment of quarantined, damaged and written-off units and restrictions on backdated movements, closed periods and recalculation.|
+|Precision|Approve rate precision, movement rounding, residual paise allocation and reconciliation to accounting control totals.|
+
+FEFO guides physical selection independently. Neither catalog reference prices nor supplier comparison amounts establish inventory value. Financial journals, statutory GST calculations, payments, credits and automatic write-offs remain disabled.
