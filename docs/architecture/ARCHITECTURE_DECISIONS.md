@@ -1,0 +1,53 @@
+# Architecture decision register
+
+The [source reconciliation](../phase-13/REQUIREMENTS_RECONCILIATION.md) documents precedence. **Fixed** reflects user direction. **Proposed** requires review before implementation. **Open** items have owners and release gates in the [approval register](../phase-13/OPEN_DECISIONS.md).
+
+|ID|Status|Decision and consequence|
+|---|---|---|
+|A01|Fixed|Easy Inventory, standalone and self-hosted. One business per installation and database. Many sites, staff and terminals. No public signup or subscription system.|
+|A02|Fixed|Preserve React, Dexie v2 compatibility and frontend-only local setup. Prioritize retail and supermarket. Gate other industries.|
+|A03|Fixed|Python, Django, DRF, PostgreSQL, Redis and Celery as a modular monolith. Production on existing VPS through Coolify. No local Docker prerequisite.|
+|A04|Approved for sessions only|Same-origin cookie sessions and CSRF for the PWA, independently scoped device grants. Server-side revocation requires live authorization checks.|
+|A05|Approved for location identity only|A branch has a shop site plus warehouse sites. Every physical movement uses a site, SKU, tracking and condition key. Branch summaries cannot be posted to.|
+|A06|Proposed|Immutable movement and journal ledgers, transactional stock projection, one sealed command result. Pay the cost of ordered locks to prevent double effects.|
+|A07|Proposed|Primary sale issue with immutable snapshot, other notes linked. Separate receiving, supplier invoice, allocation and payment. Requires sign-off on corrections and series.|
+|A08|Proposed|Integer paise with precise decimal units and quantities, UTC instants and explicit local date. Keep fractional API schema versioned.|
+|A09|Proposed|Resource and command endpoints plus scoped cursor feeds, original frozen echo and idempotent replay. Retire mock batch writes by aggregate.|
+|A10|Proposed|Transactional job intents, private broker, one scheduler, idempotent workers, encrypted off-site recovery. No delayed core financial posting.|
+|A11|Open|Tax, ledger mapping, costing, offline numbers, credit/refund policy, privacy, hardware and measured capacity gate release.|
+
+## Phase 14.1 approvals
+
+These entries update the corresponding [Phase 13 review items](../phase-13/OPEN_DECISIONS.md) for the foundation. The historical proposals remain available for comparison.
+
+|Decision|Approved scope|Still open|
+|---|---|---|
+|D01|One business in one database. A modular monolith owns accounts, business configuration, access and audit. Each branch has at most one shop site plus warehouse sites. Terminals are branch-owned with explicit site links. Future stock is location-specific over a shared catalog.|Party visibility, movement and allocation rules, primary issue policy and non-POS billing identity.|
+|D09 · foundation|Custom UUID user, Django server sessions, DRF with explicit CSRF even on anonymous writes, operator-controlled bootstrap, application roles, scoped branch and warehouse grants and revocation. No public registration. No implicit Django superuser privileges.|Final delegation and separation-of-duty policy, MFA, privileged recovery, idle and absolute limits, offline grants, privacy, retention, incident response and key rotation.|
+|D11 · technology family|Native Python 3.12, Django 5.2 LTS, DRF, Psycopg 3 and PostgreSQL 16.16 or a subsequent PostgreSQL 16 patch. Local database address `127.0.0.1:5434` supersedes older examples. Redis and Celery remain planned. Same-origin v1 authentication and v2 resources can coexist.|Production patch review, extensions, schema publication, v1 retirement, pagination for later modules, conflicts, migration windows, imports and pricing.|
+
+### Implemented differences from the conceptual dictionary
+
+- Reuse Django groups, permissions, membership and grant tables, database sessions, password hashes and signed expiring reset codes. The user’s authorization epoch invalidates prior sessions. Delegated access changes use it as a version check. See the [physical schema](../../backend/README.md#schema-and-limits).
+- An unclaimed installation can exist before business details are known. A constrained singleton holds either an expiring activation or a claimed digest. Completion requires identity fields, clears both digests and saves the owner, locations and preferences in one transaction. A PostgreSQL advisory lock covers the first insert. Composite foreign keys protect branch ownership.
+- Django owns only the [marked operations](../backend-handoff/API_SPECIFICATION.yaml). Connected mode keeps server identity and location choices in memory. The React demo and its existing IndexedDB v2 queue remain separate. The initial application-level audit trail predates command references.
+
+No financial, statutory, operational, privacy or production policy receives approval through these entries.
+
+## Phase 14.2 implementation decisions
+
+- **A01, D01, D09.** One database holds the installation catalog and contact directories. Each user needs an active branch assignment and the relevant [action grants](../../backend/README.md#catalog-and-contacts). A branch limits authorization context. It does not partition product identity. Contact sharing across branches is a local evaluation assumption pending a privacy decision. No automatic customer and supplier identity merge or terminal enrollment is available.
+- **A06, A09.** For these online writes a UUID represents both the command and its idempotency key. A locked actor row, transaction-scoped PostgreSQL advisory lock on the key and unique command primary key protect concurrent attempts. The fingerprint covers the operation, resource, version, supplied context and validated fields. Replays require current authorization. Business changes, result and audit records commit together. Conflicts roll back business changes to a savepoint and record a conflict result. Validation and authorization failures leave no command. Status and audit omit raw request bodies. The application exposes no edit or delete endpoint for results. Privileged database changes remain a separate control.
+- **A08, D11.** API prices use integer paise strings. Price lists distinguish retail, wholesale, MRP and reference purchase prices. Rates, prices and unit ratios take effect on server change and retain the previous interval. Scheduling, price precedence, inventory valuation, statutory calculation and discount application remain open. Catalog and contact writes serialize within each domain to protect hierarchies, references and duplicate checks. Measure contention before scaling imports or adding transactional workloads.
+- **A02, A09.** Connected pages use resource queries and bounded synchronous CSV. A browser refresh can lose the in-memory retry key. Durable pending commands, server acknowledgments, scope-specific feeds, revocation and conflict recovery need a separate offline design before enabling connected offline writes. Keep all mock v2 records isolated.
+
+## Phase 14.3 implementation decisions
+
+The [draft boundary](../database/FINANCIAL_TRANSACTION_DESIGN.md#phase-143-draft-boundaries) implements the requested accounting and billing structure. The [open decisions](../phase-13/OPEN_DECISIONS.md) still govern authoritative use.
+
+|Decision|Current behavior|Review required and consequence|
+|---|---|---|
+|A06, A08, D03, D07|Exact paise strings, exact quantities, explicit line discounts and catalog tax metadata. No tax or payable calculation.|Finance and the tax adviser should compare line and document rounding with signed examples, including inclusive extraction, exclusive addition, odd-paise splits, stacking and document discount distribution. Reject inexact drafts until a rule is selected.|
+|D04|Reuse the configured financial year, create explicit periods and start with an empty chart. Draft journal lines must balance.|Approve year boundaries, recognition dates, chart and control mappings, opening balances, period close and independent reopening authority. Prefer linked, equal-and-opposite reversals over amendments. Ledger posting and corrections stay blocked.|
+|D03, D05|Register inactive business or registration series. Store print preferences separately. Test counters and frozen estimates in isolation.|Confirm GST registration ownership, permitted formats and scopes, gap review, corrections, cancellation and linked credit/debit note eligibility before activating any stream. Drafts have no fiscal number.|
+|D09|Default grants distinguish financial setup, branch drafts and scoped audit. See [roles](../../backend/README.md#accounting-and-billing).|Review maker and approver separation and branch authority before adding any post, issue, reverse or reopen action. No existing role has these powers.|

@@ -1,0 +1,44 @@
+erDiagram
+    direction TB
+    party {
+        uuid id PK
+        text name
+    }
+    customer {
+        uuid id PK
+        uuid party_id FK, UK
+        uuid list_id FK
+        numeric discount
+    }
+    supplier {
+        uuid id PK
+        uuid party_id FK, UK
+        integer terms_days
+    }
+    party_address {
+        uuid id PK
+        uuid party_id FK
+        text kind
+    }
+    price_list {
+        uuid id PK
+        text code
+    }
+    purchase_order {
+        uuid id PK
+        uuid supplier_id FK
+        text reference
+    }
+    document {
+        uuid id PK
+        uuid party_id FK
+        uuid original_id FK
+        integer effect
+    }
+    party ||..o{ party_address : "party_id"
+    party ||..o| customer : "party_id"
+    price_list |o..o{ customer : "list_id"
+    party ||..o| supplier : "party_id"
+    supplier ||..o{ purchase_order : "supplier_id"
+    party |o..o{ document : "party_id"
+    document |o..o{ document : "original_id"

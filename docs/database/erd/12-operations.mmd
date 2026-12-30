@@ -1,0 +1,34 @@
+erDiagram
+    direction TB
+    site {
+        uuid id PK
+        text code
+    }
+    job {
+        uuid id PK
+        uuid requester_id FK
+        uuid site_id FK
+        text task
+    }
+    notification {
+        uuid id PK
+        uuid user_id FK
+        uuid site_id FK
+        text event_key
+    }
+    audit_event {
+        uuid id PK
+        uuid actor_id FK
+        uuid site_id FK
+        uuid request_id
+    }
+    app_user {
+        uuid id PK
+        text email
+    }
+    app_user |o..o{ audit_event : "actor_id"
+    site |o..o{ audit_event : "site_id"
+    app_user |o..o{ job : "requester_id"
+    site |o..o{ job : "site_id"
+    app_user ||..o{ notification : "user_id"
+    site |o..o{ notification : "site_id"

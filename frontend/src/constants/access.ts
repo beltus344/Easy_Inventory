@@ -32,7 +32,14 @@ export const modules = [
 ] as const
 export type Module = (typeof modules)[number]
 export type Permission = Module | 'override' | `write:${Module}`
-export type User = { id: string; name: string; role: Role; email: string; permissions?: Permission[] }
+export type User = {
+  id: string
+  name: string
+  role: Role
+  email: string
+  permissions?: Permission[]
+  actions?: string[]
+}
 function grants(read: Module[], write: Module[], override = false): Permission[] {
   return [
     ...new Set<Permission>([

@@ -1,0 +1,48 @@
+erDiagram
+    direction TB
+    terminal {
+        uuid id PK
+        text code
+    }
+    site {
+        uuid id PK
+        text code
+    }
+    device {
+        uuid id PK
+        uuid site_id FK
+        text serial
+    }
+    device_config {
+        uuid id PK
+        uuid device_id FK
+        uuid terminal_id FK
+        text purpose
+    }
+    employee_device {
+        uuid id PK
+        uuid device_id FK
+        uuid employee_id FK
+        text code
+    }
+    employee {
+        uuid id PK
+        text number
+    }
+    punch {
+        uuid id PK
+        uuid employee_id FK
+        uuid site_id FK
+        uuid mapping_id FK
+        uuid corrected_id FK
+        text source
+    }
+    site ||..o{ device : "site_id"
+    device ||..o{ device_config : "device_id"
+    terminal ||..o{ device_config : "terminal_id"
+    device ||..o{ employee_device : "device_id"
+    employee ||..o{ employee_device : "employee_id"
+    employee ||..o{ punch : "employee_id"
+    site ||..o{ punch : "site_id"
+    employee_device |o..o{ punch : "mapping_id"
+    punch |o..o{ punch : "corrected_id"

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Dialog } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import type { Row } from '@/types/domain'
 import { useData } from '@/hooks/useData'
 import { money } from '@/utils/format'
 import { printDocument } from '@/hardware/printer'
@@ -11,18 +12,21 @@ import './labels.css'
 
 type Entry = { id: string; code: string; count: number }
 export function Labels() {
+  return <CatalogLabels items={useData().products} />
+}
+export function CatalogLabels({ items }: { items: Row[] }) {
   const [show, open] = useState(false)
   return (
     <>
       <Button variant="outline" onClick={() => open(true)}>
         Barcode labels
       </Button>
-      {show && <Sheet close={() => open(false)} />}
+      {show && <Sheet items={items} close={() => open(false)} />}
     </>
   )
 }
-function Sheet({ close }: { close: () => void }) {
-  const products = useData().products.filter((p) => p.status === 'Active' && codes(p).length)
+function Sheet({ close, items }: { close: () => void; items: Row[] }) {
+  const products = items.filter((p) => p.status === 'Active' && codes(p).length)
   const [id, choose] = useState(products[0]?.id || ''),
     [code, select] = useState(''),
     [count, quantity] = useState(1)

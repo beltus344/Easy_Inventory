@@ -1,0 +1,52 @@
+erDiagram
+    direction TB
+    app_user {
+        uuid id PK
+        text email
+    }
+    employee {
+        uuid id PK
+        uuid user_id FK, UK
+        text number
+    }
+    employment {
+        uuid id PK
+        uuid employee_id FK
+        uuid department_id FK
+        uuid designation_id FK
+        date starts
+    }
+    department {
+        uuid id PK
+        text code
+    }
+    designation {
+        uuid id PK
+        text code
+    }
+    work_shift {
+        uuid id PK
+        uuid employee_id FK
+        timestamptz starts
+    }
+    punch {
+        uuid id PK
+        uuid employee_id FK
+        uuid corrected_id FK
+        text source
+    }
+    workday {
+        uuid id PK
+        uuid employee_id FK
+        uuid shift_id FK
+        date business_date
+    }
+    app_user |o..o| employee : "user_id"
+    employee ||..o{ employment : "employee_id"
+    department ||..o{ employment : "department_id"
+    designation ||..o{ employment : "designation_id"
+    employee ||..o{ work_shift : "employee_id"
+    employee ||..o{ punch : "employee_id"
+    punch |o..o{ punch : "corrected_id"
+    employee ||..o{ workday : "employee_id"
+    work_shift |o..o{ workday : "shift_id"

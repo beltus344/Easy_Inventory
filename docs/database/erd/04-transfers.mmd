@@ -1,0 +1,40 @@
+erDiagram
+    direction TB
+    site {
+        uuid id PK
+        text code
+    }
+    transfer {
+        uuid id PK
+        uuid from_site_id FK
+        uuid to_site_id FK
+        text state
+    }
+    transfer_item {
+        uuid id PK
+        uuid transfer_id FK
+        uuid source_id FK
+        uuid target_id FK
+        integer line_no
+    }
+    stock_balance {
+        uuid id PK
+        uuid site_id FK
+        text condition
+    }
+    stock_move {
+        uuid id PK
+        uuid balance_id FK
+        uuid transfer_item_id FK
+        uuid reverses_id FK, UK
+        integer effect
+    }
+    site ||..o{ stock_balance : "site_id"
+    site ||..o{ transfer : "from_site_id"
+    site ||..o{ transfer : "to_site_id"
+    transfer ||..o{ transfer_item : "transfer_id"
+    stock_balance ||..o{ transfer_item : "source_id"
+    stock_balance ||..o{ transfer_item : "target_id"
+    stock_balance ||..o{ stock_move : "balance_id"
+    transfer_item |o..o{ stock_move : "transfer_item_id"
+    stock_move |o..o| stock_move : "reverses_id"

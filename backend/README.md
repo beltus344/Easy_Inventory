@@ -1,0 +1,176 @@
+# Easy Inventory backend
+
+Django runs as a single WSGI application for one business. Phase 14.1 covers private setup, sessions, delegated access and assigned locations. Phase 14.2 adds catalog and contact records with transactional commands. Phase 14.3 adds accounting configuration and financial drafts. The [API specification](../docs/backend-handoff/API_SPECIFICATION.yaml) marks implemented operations with `x-implementation` values `django-14.1`, `django-14.2` and `django-14.3`. Other modules remain proposals or simulations.
+
+## Native macOS setup
+
+Use Homebrew Python 3.12 and PostgreSQL 16.16 or a later PostgreSQL 16 patch. From the repository root, prepare a virtual environment on first use.
+
+```sh
+cd backend
+"$(brew --prefix python@3.12)/bin/python3.12" -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pip check
+```
+
+Skip environment creation on later starts. `requirements-dev.txt` includes the runtime pins in `requirements.txt`. The frontend-only mode remains independent of Python. No Docker, Redis, Celery or external service is needed.
+
+### Check the database first
+
+Use only the dedicated PostgreSQL 16 cluster. Keep other installations and services untouched. Check its status and listener before running commands.
+
+```sh
+pg16="$(brew --prefix postgresql@16)/bin"
+cluster="$(brew --prefix)/var/postgresql@16"
+"$pg16/pg_ctl" -D "$cluster" status
+"$pg16/pg_isready" -h 127.0.0.1 -p 5434
+```
+
+On the configured Mac the cluster runs manually with a port override. Only when this cluster is stopped and port 5434 is free, start it with the same override.
+
+```sh
+"$pg16/pg_ctl" -D "$cluster" -l "$HOME/easy-inventory-pg16.log" -o "-p 5434 -c listen_addresses=127.0.0.1" start
+```
+
+On a new machine, have the cluster operator first verify the server, then provision a password-authenticated login `easy_inventory_dev` without superuser, role creation or database creation privileges. It owns only the UTF-8 development database `easy_inventory_dev` and disposable `test_easy_inventory_dev`. Revoke public database access. Apply role-specific SCRAM rules before broader trust rules for local sockets and loopback, then verify incorrect passwords fail. Keep the server on loopback. Other pre-existing trust rules remain a risk on a shared computer.
+
+### Local configuration
+
+This workspace already has a private `.env`. On a new checkout use `(umask 077 && cp -n .env.example .env)` and edit only the private copy. Use independent randomly generated secrets. Percent-encode the database password in the URL. For a new file the following command fills blank placeholders without echoing either secret. Enter the password already set by the cluster operator.
+
+```sh
+python - <<'PY'
+from getpass import getpass
+from pathlib import Path
+from secrets import token_urlsafe
+from urllib.parse import quote
+path = Path(".env")
+text = path.read_text()
+if "DJANGO_SECRET_KEY=\n" not in text or ":YOUR_PASSWORD@" not in text:
+    raise SystemExit("Existing configuration left unchanged.")
+password = getpass("Database password: ")
+if not password:
+    raise SystemExit("Empty password.")
+path.chmod(0o600)
+path.write_text(text.replace("DJANGO_SECRET_KEY=\n", "DJANGO_SECRET_KEY=" + token_urlsafe(64) + "\n")
+                .replace(":YOUR_PASSWORD@", ":" + quote(password, safe="") + "@"))
+PY
+```
+
+|Setting|Purpose|
+|---|---|
+|`DJANGO_SETTINGS_MODULE`|Select `config.settings.development` for manage.py. Tests explicitly select `config.settings.testing`. The WSGI default is production.|
+|`DJANGO_SECRET_KEY`|Private signing key of at least 50 characters. Keep it stable across restarts.|
+|`DJANGO_DEBUG`|Local troubleshooting only. Production refuses debug mode.|
+|`DJANGO_ALLOWED_HOSTS`|Comma-separated exact host names without ports.|
+|`DATABASE_URL`|Explicit PostgreSQL URI with login, encoded password, host, port and database. Testing substitutes only the dedicated test database name.|
+|`CSRF_TRUSTED_ORIGINS`|Optional comma-separated additional trusted origins. Same-origin Vite proxy requests preserve Host and need no extra entry.|
+|`APP_TIMEZONE`|Business timezone `Asia/Kolkata`. Django uses aware timestamps.|
+|`EMAIL_BACKEND`|Django file backend for development. Reset mail stays under ignored `.secrets/mail/` with a private directory. Tests use memory. Never send reset codes to console logs.|
+|`LOG_LEVEL`|Application log level, normally `INFO`.|
+|`SESSION_IDLE_SECONDS`, `SESSION_ABSOLUTE_SECONDS`|Optional development limits, default 900 and 28800 seconds. Operational approval is pending.|
+
+No backend value belongs in a `VITE_` variable. Before migration, check the connected identity. Django also checks the server version, encoding, login privileges and local address on connection.
+
+```sh
+python manage.py shell -c 'from django.db import connection; c=connection.cursor(); c.execute("SELECT current_database(),current_user,host(inet_server_addr()),inet_server_port(),version()"); print(c.fetchone())'
+python manage.py check
+python manage.py migrate --plan
+python manage.py migrate --noinput
+python manage.py runserver 127.0.0.1:8000
+```
+
+Expect database and login `easy_inventory_dev` on `127.0.0.1:5434` with PostgreSQL 16.16 or a later 16 patch. Stop if anything differs. Start [connected Vite](../README.md#connect-to-django) in another terminal. Use a separate browser profile for local session cookies.
+
+## Initial setup
+
+From `backend/`, a trusted operator can authorize the first installation. Use a new private file name each time.
+
+```sh
+.venv/bin/python manage.py issue_setup --output "$HOME/easy-inventory-setup-$(date +%s).txt"
+```
+
+Read the code privately from that file and enter it at [setup](http://127.0.0.1:5185/setup). Remove the file securely after use. The 0600 file is created exclusively. The code expires after 30 minutes, can be claimed once and is exchanged for a session-bound proof. Reissuing invalidates earlier codes and claims. Completion must occur before the original expiry. The six steps create the business, preferences, optional registration, year, first owner, branch, shop, warehouse and terminal atomically. The owner signs in separately. Completed installations reject further setup. There is no public signup, default password or superuser grant.
+
+## Authentication and access
+
+- Request `GET /api/v1/auth/csrf/` first. Send the current `csrftoken` value as `X-CSRFToken` on unsafe requests, including anonymous login and setup. Same-origin sessions use an HttpOnly, SameSite=Lax cookie. Session expiry and an account epoch are enforced server-side. Password change preserves the current session, while reset, explicit revocation and access changes invalidate older sessions.
+- Email addresses are trimmed and lowercased in full. PostgreSQL checks canonical form and uniqueness. Django handles password hashing, validation and expiring reset codes. In development, read the latest private reset mail and enter the code on the reset screen within 30 minutes. Delete spent test mail locally.
+- Database-backed limits count failed or pending logins per identity over 15 minutes. Login, reset, change and installer claim allow five attempts per identifier, recovery requests three. Each action has a further limit of 50 per observed source address in the same window. Review trusted proxy addressing, email delivery and denial-of-service controls before release.
+- Application Super Admin and Business Owner may delegate Business Admin and lower roles. Business Admin may delegate Manager, Accountant, Inventory Manager, Cashier and Employee. Employee is self-service only and assigned alone. Direct account permissions are resolved separately. No role enables financial commands. Lists omit accounts with permissions, roles or grants outside the operator's scope. User administration is API-only in this phase.
+- Access PATCH replaces all assignments and requires the current version. Branch grants expose the shop. Warehouses additionally require explicit warehouse grants and active sites. Branch access alone never reveals warehouse sites. There is no terminal or stock mutation API.
+
+## Catalog and contacts
+
+Use `/api/v2/` with the existing session and CSRF header. Products, categories, catalog brands, units and tax classes, customers and suppliers each support a paginated collection, detail, create, PATCH and explicit archive. Use `search`, `status` (active by default), `sort` (prefix with `-` for descending), `page` and `page_size`. For an exact product match, send `barcode` as text including leading zeros. A product resource ID identifies a SKU. A default SKU and its variants share the family name, image, description, brand and category.
+
+**Access.** An active branch assignment and the relevant action are required. Records are shared across this installation. An explicit branch, site or terminal context is checked separately. No default role can claim terminal context. Command status is restricted to the original actor with current access.
+
+|Default roles|Phase 14.2 permissions|
+|---|---|
+|Super Admin, Business Owner, Business Admin|Manage the catalog, pricing, CSV, customers and suppliers. Read master data audit events.|
+|Manager|Same management actions without audit access.|
+|Inventory Manager|Read costs, edit catalog details and conversions, export products and manage suppliers. Creating a SKU requires an initial price and separate price authority. No catalog archive or import.|
+|Accountant|Read catalog and costs. Manage contacts without customer pricing changes.|
+|Cashier|Read catalog with purchase cost hidden. Manage customers without pricing changes.|
+|Employee|No catalog, directory or command access.|
+
+**Writes.** Use one fresh UUID for `commandId` and `Idempotency-Key` per logical mutation. For PATCH and changes to SKU prices, conversions and barcodes send the current version in `If-Match`. Archive takes `version` and `reason` in the body. A successful response includes the resource ID and version. After a lost response, retry identical input and headers or query `commands/{id}/`. A changed request under the same key returns 409. A stale version returns 412. Reload, review and submit any corrected command with a new UUID. The client retains uncertain retries in memory only. Existing IndexedDB v2 records never feed these endpoints.
+
+**Catalog.** Use integer paise strings for INR prices. History records the server time of a change. Purchase price is a reference. GST rates, HSN/SAC, inclusive or exclusive pricing, tracking, minimum and reorder quantities are configuration only. Enter quantities in the base unit with up to six decimal places. Conversions use a positive ratio to that base. Archive variants before their default SKU. Retired codes stay reserved. Contact codes can be generated automatically. Matching name and phone, an existing email or a matching GSTIN requires review. Account balances, stock availability and transaction histories are unavailable.
+
+**CSV.** Download the connected product template. Use rupees with up to two decimal places, active unit codes and a text barcode column. Preview up to 100 rows and 250,000 characters. Import validates the batch again and saves all rows in a single transaction. Export includes basic fields and the primary barcode for up to 1,000 active SKUs. Use category or brand filters on the API to narrow a larger export. CSV is unsuitable for full backups. Barcode preview uses the browser print dialog. Printer compatibility requires physical testing.
+
+## Accounting and billing
+
+Use the existing session, CSRF token, UUID command protocol and authorized branch grants. All paths below are relative to `/api/v2/`. Writes return a command outcome. Send `If-Match` on account PATCH and complete PUT replacements. Archive and close requests take a version and reason in the body. All command-backed changes create audit events. The financial audit feed and master audit feed are separate.
+
+|Resources|Workflow|
+|---|---|
+|`accounting/years/` and `accounting/periods/`|Read installation years. Create an open period within a year using inclusive start and exclusive end. POST to `{id}/close/` only after review. Draft journals prevent closure. There is no reopen command.|
+|`accounting/accounts/`|Create groups and posting accounts. A parent must be an active group with the same classification. Use PATCH to edit or POST to `{id}/archive/` for unreferenced accounts. There are no predefined books.|
+|`accounting/journal-drafts/`|Choose an open period, a date inside it and at least two distinct posting accounts. Each line uses one side and a positive integer paise string. Debits and credits must balance.|
+|`billing/drafts/`|Choose the fiscal year, type and optional customer or supplier. Enter SKU quantities in base units, unit prices and absolute discounts. Only exact whole-paise gross amounts are accepted. The server leaves tax and payable amounts unknown.|
+|`billing/settings/` and `billing/series/`|Configure paper, receipt width and footer for each type. Register one inactive prefix per type and year at business scope or under the selected branch registration. Counters and prefixes cannot be reset through the API.|
+|`accounting/audit/`|Read financial events with actor, request, command, action, time and affected record identity. No raw customer, journal or document body is returned.|
+
+Supply `context.branch` for draft writes and series registration. Drafts cannot move across branches. Lists are paginated. Use `branch` and `period` for journals, `branch`, `year` and `kind` for documents, and `year` or `state` for periods. Journal and billing drafts support detail reads and full replacement. Print templates support full replacement. Series registration is create-only.
+
+Super Admin and Business Owner manage configuration, drafts and financial audit. Business Admin and Accountant read the chart and periods and manage branch drafts. Other roles have no default finance access. Every role is denied posting, reversal and issuance. These are conservative development grants pending separation-of-duty review. See [financial boundaries](../docs/database/FINANCIAL_TRANSACTION_DESIGN.md#phase-143-draft-boundaries).
+
+## Schema and limits
+
+The migrated database has 47 tables including Django infrastructure and 40 applied migrations. Phase 14.3 adds nine tables and nine migrations. Reference data includes five unit codes and four price lists. Migration does not complete installation.
+
+|Owner|Tables|
+|---|---|
+|Accounts|`accounts_user`, `accounts_user_groups`, `accounts_user_user_permissions`, `accounts_loginevent`|
+|Django|`auth_group`, `auth_group_permissions`, `auth_permission`, `django_content_type`, `django_session`, `django_migrations`|
+|Business|`business_installation`, `business_businesssettings`, `business_registration`, `business_fiscalyear`, `business_branch`, `business_site`, `business_warehouse`, `business_terminal`, `business_terminalsite`|
+|Access and audit|`access_branchaccess`, `access_warehouseaccess`, `audit_auditevent`|
+|Products|`products_category`, `products_brand`, `products_unit`, `products_product`, `products_sku`, `products_barcode`, `products_unitconversion`, `products_pricelist`, `products_price`, `products_taxclass`, `products_taxrate`|
+|Customers and suppliers|`customers_party`, `customers_partyaddress`, `customers_customer`, `suppliers_supplier`|
+|Commands|`commands_command`, referenced by an optional foreign key on `audit_auditevent`|
+|Accounting|`accounting_account`, `accounting_period`, `accounting_journal`, `accounting_journalline`|
+|Document configuration|`business_documentpolicy`, `business_numberseries`|
+|Billing|`billing_document`, `billing_documentline`, `billing_snapshot`|
+
+A year ends at the exclusive anniversary boundary. GSTIN format and receipt preferences are identity and configuration only. Authorization for terminal use, statutory processing, ledgers, sale commands and synchronization are outside this phase. The application records request IDs, actor and affected entity IDs. Failed login identifiers are keyed digests. Audit records are append-oriented. Privileged database writes and bulk ORM operations can bypass application protections.
+
+## Verification
+
+Run inside `backend/` with the virtual environment active. Pytest uses real PostgreSQL and a pre-provisioned test database. Transaction tests flush **test data only**. Keep the test database disposable and never point it at a business installation. The connected test starts temporary loopback servers and a fresh Chrome profile. It requires the [frontend toolchain](../README.md#run-in-a-browser-with-sample-data), installed frontend dependencies and Chrome. Run the separate mock Playwright suite afterwards to avoid concurrent browser load. Migration tests use rollback-only schemas in the test database for fresh creation, upgrades through Phases 14.1 and 14.2 and reversal. Never reverse a populated catalog to test a migration.
+
+```sh
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py migrate --check
+python manage.py spectacular --validate --fail-on-warn --file "$TMPDIR/easy-inventory-api.yaml"
+python -m pip check
+ruff check .
+ruff format --check .
+DJANGO_SETTINGS_MODULE=config.settings.testing pytest
+```
+
+Production settings require explicit process configuration with debug off, a dedicated `easy_inventory` database, HTTPS origins, secure cookies, production hosts and the SMTP backend. Run `python manage.py check --deploy --settings=config.settings.production` with isolated production settings. HSTS is limited to the application host pending domain review. Deployment through Coolify, proxy trust, mail delivery, privileged account protection, MFA, recovery, privacy and audit retention require separate approval. No production services are configured here.

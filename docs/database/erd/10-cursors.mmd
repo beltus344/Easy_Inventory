@@ -1,0 +1,44 @@
+erDiagram
+    direction TB
+    site {
+        uuid id PK
+        text code
+    }
+    terminal_grant {
+        uuid id PK
+        uuid site_id FK
+        bigint generation
+    }
+    sync_cursor {
+        uuid id PK
+        uuid grant_id FK
+        uuid clock_id FK
+        bigint position
+    }
+    feed_clock {
+        uuid id PK
+        uuid site_id FK
+        text stream
+    }
+    feed_change {
+        uuid id PK
+        uuid clock_id FK
+        uuid command_id FK
+        bigint position
+    }
+    command {
+        uuid id PK
+        uuid site_id FK
+        uuid grant_id FK
+        uuid predecessor_id FK, UK
+        text operation
+    }
+    site ||..o{ terminal_grant : "site_id"
+    site |o..o{ command : "site_id"
+    terminal_grant |o..o{ command : "grant_id"
+    command |o..o| command : "predecessor_id"
+    site |o..o{ feed_clock : "site_id"
+    feed_clock ||..o{ feed_change : "clock_id"
+    command ||..o{ feed_change : "command_id"
+    terminal_grant ||..o{ sync_cursor : "grant_id"
+    feed_clock ||..o{ sync_cursor : "clock_id"

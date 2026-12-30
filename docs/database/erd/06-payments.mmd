@@ -1,0 +1,54 @@
+erDiagram
+    direction TB
+    party {
+        uuid id PK
+        text name
+    }
+    document {
+        uuid id PK
+        uuid party_id FK
+        uuid original_id FK
+        integer effect
+    }
+    allocation {
+        uuid id PK
+        uuid payment_id FK
+        uuid document_id FK
+        bigint amount
+    }
+    payment {
+        uuid id PK
+        uuid method_id FK
+        uuid cash_account_id FK
+        uuid party_id FK
+        integer effect
+    }
+    payment_method {
+        uuid id PK
+        text code
+    }
+    payment_verification {
+        uuid id PK
+        uuid payment_id FK
+        uuid tender_uuid
+    }
+    cash_account {
+        uuid id PK
+        text kind
+    }
+    document_offset {
+        uuid id PK
+        uuid debit_doc_id FK
+        uuid credit_doc_id FK
+        bigint amount
+    }
+    party |o..o{ document : "party_id"
+    document |o..o{ document : "original_id"
+    payment_method ||..o{ payment : "method_id"
+    cash_account ||..o{ payment : "cash_account_id"
+    party |o..o{ payment : "party_id"
+    payment ||..o{ allocation : "payment_id"
+    document ||..o{ allocation : "document_id"
+    document ||..o{ document_offset : "debit_doc_id"
+    document ||..o{ document_offset : "credit_doc_id"
+    payment |o..o{ payment_verification : "payment_id"

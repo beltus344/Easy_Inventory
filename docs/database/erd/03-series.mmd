@@ -1,0 +1,34 @@
+erDiagram
+    direction TB
+    installation {
+        uuid id PK
+        text state
+    }
+    fiscal_year {
+        uuid id PK
+        uuid installation_id FK
+        date starts
+    }
+    document_policy {
+        uuid id PK
+        uuid installation_id FK
+        text kind
+    }
+    number_series {
+        uuid id PK
+        uuid year_id FK
+        uuid policy_id FK
+        text namespace
+    }
+    document {
+        uuid id PK
+        uuid series_id FK
+        uuid original_id FK
+        integer effect
+    }
+    installation ||..o{ fiscal_year : "installation_id"
+    installation ||..o{ document_policy : "installation_id"
+    fiscal_year ||..o{ number_series : "year_id"
+    document_policy ||..o{ number_series : "policy_id"
+    number_series |o..o{ document : "series_id"
+    document |o..o{ document : "original_id"

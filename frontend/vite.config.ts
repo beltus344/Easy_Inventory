@@ -11,6 +11,14 @@ export default defineConfig(({ mode }) => {
   const { name, description, short_name } = branding(env)
   return {
     envPrefix: Object.keys(config.shape),
+    server: {
+      proxy:
+        mode !== 'development' || env.VITE_ENABLE_MOCK_API
+          ? undefined
+          : {
+              '^/api/v[12]/': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+            },
+    },
     build: {
       rollupOptions: {
         output: {
@@ -55,6 +63,7 @@ export default defineConfig(({ mode }) => {
       {
         name: 'msw-dev',
         configureServer(server) {
+          if (!env.VITE_ENABLE_MOCK_API) return
           server.middlewares.use('/mockServiceWorker.js', (_req, res) => {
             res.setHeader('Content-Type', 'text/javascript')
             res.end(readFileSync('node_modules/msw/lib/mockServiceWorker.js'))

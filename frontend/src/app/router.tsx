@@ -1,11 +1,15 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { Link, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { Workspace } from '@/hooks/useData'
-import { brand } from '@/config'
+import { brand, mock } from '@/config'
 import { useSession } from '@/stores/session'
 import { can, home, type Module } from '@/constants/access'
 import { navigation, paths } from './navigation'
 import { DashboardLayout, EmployeeLayout, POSLayout } from '@/layouts/DashboardLayout'
+const Finance = lazy(() => import('@/features/accounting/Finance'))
+const MasterData = lazy(() => import('@/features/products/MasterData'))
+const Connected = lazy(() => import('@/features/auth/Connected'))
+const Installer = lazy(() => import('@/features/settings/Installer'))
 const Auth = lazy(() => import('@/features/auth/Auth'))
 const Dashboard = lazy(() => import('@/features/dashboard/Dashboard'))
 const Products = lazy(() => import('@/features/products/Products'))
@@ -52,6 +56,7 @@ function Notice({ title }: { title: string }) {
   return (
     <main className="center-page stack">
       <h1>{title}</h1>
+      {!mock && <p>This module is unavailable for this account or pending integration.</p>}
       <Link className="link" to="/">
         Return home
       </Link>
@@ -71,6 +76,7 @@ export default function Router() {
     <Suspense fallback={<div className="skeleton m-6" />}>
       <Routes>
         <Route path="/" element={redirect} />
+        {!mock && <Route path="/setup" element={user ? redirect : <Installer />} />}
         <Route path="/login" element={user ? redirect : <Auth key="login" />} />
         <Route path="/forgot-password" element={<Auth key="forgot" mode="forgot" />} />
         <Route path="/reset-password" element={<Auth key="reset" mode="reset" />} />
@@ -83,11 +89,26 @@ export default function Router() {
               path={'/' + page}
               element={
                 <Guard page={page}>
-                  <Workspace>
-                    <Frame page={page}>
-                      <Suspense fallback={<div className="skeleton" />}>{screens[page]}</Suspense>
-                    </Frame>
-                  </Workspace>
+                  {!mock ? (
+                    <Connected>
+                      {page === 'products' ||
+                      page === 'categories' ||
+                      page === 'customers' ||
+                      page === 'suppliers' ? (
+                        <MasterData key={page} page={page} />
+                      ) : page === 'billing' || page === 'accounting' ? (
+                        <Finance key={page} billing={page === 'billing'} />
+                      ) : (
+                        page === 'profile' && screens.profile
+                      )}
+                    </Connected>
+                  ) : (
+                    <Workspace>
+                      <Frame page={page}>
+                        <Suspense fallback={<div className="skeleton" />}>{screens[page]}</Suspense>
+                      </Frame>
+                    </Workspace>
+                  )}
                 </Guard>
               }
             />

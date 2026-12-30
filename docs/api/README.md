@@ -4,6 +4,8 @@ The [frontend contract reference](../../frontend/docs/API_CONTRACTS.md) contains
 
 The Phase 12 [OpenAPI proposal](../backend-handoff/API_SPECIFICATION.yaml) and [integration plan](../backend-handoff/INTEGRATION_PLAN.md) separate the current v1 interface from suggested v2 resources. Versioning is proposed and requires agreement.
 
+The [Phase 13 operation map](API_DATABASE_MAPPING.md) traces every existing proposal to a service boundary. The [contract review](API_CONTRACT_REVIEW.md) records gaps and proposed changes separately from the historical YAML. See the [offline exchange](../architecture/OFFLINE_SYNC_DESIGN.md) before changing the acknowledgment adapter.
+
 ## What the client uses today
 
 The [Axios client](../../frontend/src/api/client.ts) uses the public API base, credentials and CSRF header handling. [Endpoint constants](../../frontend/src/api/endpoints.ts) define authentication, workspace and synchronization paths. The default base is `/api/v1`. Development [MSW handlers](../../frontend/src/mocks/handlers/data.ts) provide the workspace and replay behavior.

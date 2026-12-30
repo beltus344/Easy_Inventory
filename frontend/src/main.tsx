@@ -10,7 +10,7 @@ import { message } from './api/interceptors'
 const root = createRoot(document.getElementById('root')!)
 document.documentElement.classList.toggle('dark', localStorage.getItem('theme') === 'dark')
 async function main() {
-  if (env.VITE_ENABLE_OFFLINE) {
+  if (mock && env.VITE_ENABLE_OFFLINE) {
     await prepareTerminal()
     await clearCatalog()
   }

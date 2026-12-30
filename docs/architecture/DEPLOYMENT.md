@@ -15,6 +15,8 @@ Use the repository with application base `/frontend`. Install with `npm ci` and 
 
 ## Proposed future services
 
+The [Phase 13 Coolify design](COOLIFY_DESIGN.md) covers private networking, capacity, health checks, release order, recovery and rollback. See the [proposed environment template](BACKEND_ENVIRONMENT.md) for server variables.
+
 Run Django and DRF as the web process of a single Python application. Use the same application release for Celery workers. Run a single scheduler only when periodic jobs exist. Keep PostgreSQL and Redis on private service networks. PostgreSQL holds durable business state. Redis can support the task broker and bounded caches. Isolate environment secrets per service. Separate migrations, health checks, backup restoration and worker readiness from frontend builds.
 
 Review [Django's deployment checklist](https://docs.djangoproject.com/en/stable/howto/deployment/checklist/) before an authorized release. Validate host and proxy configuration, session cookies, CSRF protection and HTTPS behavior in staging. The [hardware bridge](HARDWARE_BRIDGE.md) belongs on each participating terminal. It has no public deployment endpoint.

@@ -1,0 +1,56 @@
+erDiagram
+    direction TB
+    app_user {
+        uuid id PK
+        text email
+    }
+    pos_shift {
+        uuid id PK
+        uuid operator_id FK
+        uuid terminal_id FK
+        text currency
+    }
+    cart {
+        uuid id PK
+        uuid operator_id FK
+        uuid terminal_id FK
+        text kind
+    }
+    terminal {
+        uuid id PK
+        text code
+    }
+    sale {
+        uuid id PK
+        uuid document_id FK, UK
+        uuid shift_id FK
+        uuid operator_id FK
+        uuid terminal_id FK
+        uuid cart_uuid
+    }
+    document {
+        uuid id PK
+        uuid original_id FK
+        integer effect
+    }
+    cash_movement {
+        uuid id PK
+        uuid shift_id FK
+        uuid payment_id FK, UK
+        integer effect
+    }
+    payment {
+        uuid id PK
+        integer effect
+    }
+    app_user ||..o{ pos_shift : "operator_id"
+    terminal ||..o{ pos_shift : "terminal_id"
+    app_user ||..o{ cart : "operator_id"
+    terminal ||..o{ cart : "terminal_id"
+    document |o..o{ document : "original_id"
+    document ||..o| sale : "document_id"
+    pos_shift |o..o{ sale : "shift_id"
+    app_user ||..o{ sale : "operator_id"
+    terminal ||..o{ sale : "terminal_id"
+    pos_shift |o..o{ cash_movement : "shift_id"
+    payment |o..o| cash_movement : "payment_id"

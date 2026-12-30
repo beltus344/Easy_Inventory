@@ -4,6 +4,9 @@ Start with the [project guide](../README.md) to run the application. The documen
 
 |Question|Shared guide|Existing frontend reference|
 |---|---|---|
+|What changed in Phase 13?|[Architecture report](phase-13/ARCHITECTURE_REPORT.md) and [readiness](phase-13/IMPLEMENTATION_READINESS.md)|[Original requirements compared with current evidence](phase-13/REQUIREMENTS_RECONCILIATION.md)|
+|What needs approval?|[Decision register](architecture/ARCHITECTURE_DECISIONS.md) and [open issues](phase-13/OPEN_DECISIONS.md)|[Existing frontend limits](../frontend/docs/phase-12/REMAINING_LIMITATIONS.md)|
+|How will records relate?|[Dictionary](database/DATA_DICTIONARY.md) and [ER diagrams](database/erd/README.md)|[Operation mapping](api/API_DATABASE_MAPPING.md)|
 |Where does code belong?|[Architecture and source map](architecture/README.md)|[Architecture](../frontend/docs/ARCHITECTURE.md)|
 |How will devices connect?|[Hardware bridge proposal](architecture/HARDWARE_BRIDGE.md)|[Current simulators](../frontend/src/hardware/simulators/devices.ts)|
 |What will run on Coolify?|[Build boundaries and routing](architecture/DEPLOYMENT.md)|[Static hosting example](../frontend/docs/DEPLOYMENT.md)|

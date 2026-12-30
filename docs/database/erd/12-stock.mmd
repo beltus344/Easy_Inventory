@@ -1,0 +1,60 @@
+erDiagram
+    direction TB
+    site {
+        uuid id PK
+        text code
+    }
+    stock_count {
+        uuid id PK
+        uuid site_id FK
+        uuid opened_id FK, UK
+        uuid posted_id FK, UK
+        text status
+    }
+    count_item {
+        uuid id PK
+        uuid count_id FK
+        uuid observer_id FK
+        bigint expected_version
+    }
+    app_user {
+        uuid id PK
+        text email
+    }
+    adjustment {
+        uuid id PK
+        uuid command_id FK, UK
+        uuid site_id FK
+        uuid approver_id FK
+        text reason
+    }
+    command {
+        uuid id PK
+        uuid actor_id FK
+        uuid site_id FK
+        uuid predecessor_id FK, UK
+        text operation
+    }
+    transfer {
+        uuid id PK
+        uuid from_site_id FK
+        uuid to_site_id FK
+        uuid requested_id FK, UK
+        uuid decided_id FK, UK
+        text state
+    }
+    app_user ||..o{ command : "actor_id"
+    site |o..o{ command : "site_id"
+    command |o..o| command : "predecessor_id"
+    site ||..o{ transfer : "from_site_id"
+    site ||..o{ transfer : "to_site_id"
+    command ||..o| transfer : "requested_id"
+    command |o..o| transfer : "decided_id"
+    site ||..o{ stock_count : "site_id"
+    command ||..o| stock_count : "opened_id"
+    command |o..o| stock_count : "posted_id"
+    stock_count ||..o{ count_item : "count_id"
+    app_user |o..o{ count_item : "observer_id"
+    command ||..o| adjustment : "command_id"
+    site ||..o{ adjustment : "site_id"
+    app_user |o..o{ adjustment : "approver_id"

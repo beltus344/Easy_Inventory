@@ -1,0 +1,42 @@
+erDiagram
+    direction TB
+    app_user {
+        uuid id PK
+        text email
+    }
+    terminal_grant {
+        uuid id PK
+        uuid terminal_id FK
+        uuid site_id FK
+        uuid user_id FK
+        bigint generation
+    }
+    recovery_event {
+        uuid id PK
+        uuid reviewer_id FK
+        uuid terminal_id FK
+        text decision
+    }
+    terminal {
+        uuid id PK
+        text code
+    }
+    audit_event {
+        uuid id PK
+        uuid actor_id FK
+        uuid site_id FK
+        uuid terminal_id FK
+        uuid request_id
+    }
+    site {
+        uuid id PK
+        text code
+    }
+    terminal ||..o{ terminal_grant : "terminal_id"
+    site ||..o{ terminal_grant : "site_id"
+    app_user ||..o{ terminal_grant : "user_id"
+    app_user ||..o{ recovery_event : "reviewer_id"
+    terminal ||..o{ recovery_event : "terminal_id"
+    app_user |o..o{ audit_event : "actor_id"
+    site |o..o{ audit_event : "site_id"
+    terminal |o..o{ audit_event : "terminal_id"

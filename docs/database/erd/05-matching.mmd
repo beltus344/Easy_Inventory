@@ -1,0 +1,46 @@
+erDiagram
+    direction TB
+    supplier_invoice {
+        uuid id PK
+        uuid document_id FK, UK
+        uuid supplier_id FK
+        text invoice_key
+    }
+    supplier {
+        uuid id PK
+        integer terms_days
+    }
+    document {
+        uuid id PK
+        uuid original_id FK
+        integer effect
+    }
+    document_line {
+        uuid id PK
+        uuid document_id FK
+        uuid original_line_id FK
+        integer line_no
+    }
+    receipt_match {
+        uuid id PK
+        uuid line_id FK
+        uuid receipt_line_id FK
+        numeric base_qty
+    }
+    receipt_line {
+        uuid id PK
+        uuid receipt_id FK
+        integer line_no
+    }
+    goods_receipt {
+        uuid id PK
+        text reference
+    }
+    goods_receipt ||..o{ receipt_line : "receipt_id"
+    document |o..o{ document : "original_id"
+    document ||..o{ document_line : "document_id"
+    document_line |o..o{ document_line : "original_line_id"
+    document ||..o| supplier_invoice : "document_id"
+    supplier ||..o{ supplier_invoice : "supplier_id"
+    document_line ||..o{ receipt_match : "line_id"
+    receipt_line ||..o{ receipt_match : "receipt_line_id"

@@ -5,6 +5,13 @@ import { useData } from '@/hooks/useData'
 import { useUser } from '@/stores/session'
 import { can } from '@/constants/access'
 import { partnerBalances, Ledger } from '../payments/Ledger'
+export const contactFields = [
+  nameField,
+  field('phone', 'Phone', 'tel'),
+  field('email', 'Email', 'email', true),
+  field('address', 'Address', undefined, true),
+  field('gstin', 'GSTIN', 'gstin', true),
+]
 export default function Partners({ supplier = false }: { supplier?: boolean }) {
   const d = useData(),
     resource = supplier ? 'suppliers' : 'customers',
@@ -16,11 +23,7 @@ export default function Partners({ supplier = false }: { supplier?: boolean }) {
       title={supplier ? 'Suppliers' : 'Customers'}
       singular={supplier ? 'supplier' : 'customer'}
       fields={[
-        nameField,
-        field('phone', 'Phone', 'tel'),
-        field('email', 'Email', 'email', true),
-        field('address', 'Address', undefined, true),
-        field('gstin', 'GSTIN', 'gstin', true),
+        ...contactFields,
         ...(supplier
           ? []
           : [

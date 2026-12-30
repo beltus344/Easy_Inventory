@@ -1,0 +1,25 @@
+# Existing VPS and Coolify release design
+
+Future operator plan only. Use the [frontend release notes](DEPLOYMENT.md). Separate sanitized staging and production resources, private networks, volumes, secrets, media keys and hostnames. Coolify-managed containers are acceptable in production. Local development uses native tooling. Verify the installed release's [network and service configuration](https://coolify.io/docs/knowledge-base/docker/compose) before choosing a build pack or coordinated service definition.
+
+|Boundary|Topology|Health and persistence|
+|---|---|---|
+|Public HTTPS|Coolify reverse proxy owns TLS, redirects HTTP, forwards trusted scheme/host only. Send /api/ and authorized media to Django before SPA fallback.|Monitor certificate renewal, headers, body limits and readiness. Restrict management access separately.|
+|React|Build from frontend using npm ci and npm run build. Serve dist/ with index.html fallback for browser routes only. Disable mocks and device simulation.|Probe a deep route and missing API route. Immutable hashed assets, revalidate HTML and worker, no caching of private responses.|
+|Django|Reproducible Python build, Gunicorn serving config.wsgi internally, same origin. Collect static assets separately.|Liveness checks process. Readiness checks compatible schema and bounded DB read. Report broker degradation separately. Private media mount.|
+|PostgreSQL|Internal network only, no public port. Separate owner, migrator, runtime and backup identities.|Persistent data and WAL storage. Monitor capacity, locks, replication/archive lag, transaction latency and connections.|
+|Redis|Private broker and optional isolated cache, no public port.|Authenticated ping and memory/eviction alarms. Rebuild signals from durable jobs.|
+|Celery worker and Beat|Same backend image and release. Queue-specific concurrency. Exactly one active scheduler.|Heartbeat, queue lag and oldest overdue task. Share only required private storage. Restart with bounded backoff.|
+
+## Release and rollback
+
+1. Verify VPS CPU, memory, storage/IO, existing workloads, host OS, supported builder, firewall, domain control and maintenance window. For **staging load tests only** start with a planning envelope of 4 vCPU and 8 GiB available to the stack, one web replica and one limited worker. Measure with concurrent tills, report jobs, build peaks, database cache and restore load. Budget disk for active data, indexes, WAL spikes, media, rollback and restore scratch with reserve. Keep client connections below database capacity including workers and maintenance. No capacity has been confirmed.
+2. Build immutable frontend and server artifacts from the approved private revision. Validate staging using independent secrets. Capture recoverable backups and verify restore evidence. Drain incompatible work. Provision private network and persistent volumes before releasing dependencies.
+3. Run one serialized, reviewed expansion migration per release. Collect static files. Bring up compatible web revision, then workers and one Beat, then frontend and proxy switch. Preserve old protocol readers, asset availability and origin. Monitor auth, private API errors, smoke checkout with synthetic staging data, queue delivery, conflicts and health. Set restart, log rotation, disk, memory, permission denial and reconciliation alarms.
+4. On regression stop affected writes, pause Beat, drain workers and switch to the prior compatible web/worker/frontend revision. Preserve queue identities and database facts. Prefer a corrective forward migration when rollback would lose accepted data. Never reset browser storage or restore production merely to undo a UI release.
+
+## Recovery
+
+Propose encrypted nightly database base backups, continuous archived WAL, versioned private media and release manifests, encrypted independent off-site copies and separately protected restore keys. Plan [point-in-time recovery](https://www.postgresql.org/docs/current/continuous-archiving.html) and retention with the owner. Monitor actual archive continuity and backup age. Candidate business targets are 15 minutes RPO and four hours RTO, pending measured restore and business approval. A nonzero loss window can include acknowledged sales. Assess stronger durability before accepting it.
+
+Before pilot and periodically thereafter restore into an isolated network with delivery, device actions and scheduler disabled. Verify checksum chain, recovery time, installation identity, counters, snapshots and linked assets, journal equality, payment evidence, stock and command results. Compare terminal acknowledgment manifests and external receipts to the restored cutoff. Fence writes and retry traffic until missing acknowledgments and issued numbers have been reconciled under dual control. Rotate credentials, invalidate stale grants, rebuild jobs, rebootstrap feeds and prevent the old primary from serving. Record recovery point, elapsed time, discrepancies, reviewer and sign-off. A VPS backup alone cannot recover unsent IndexedDB data.

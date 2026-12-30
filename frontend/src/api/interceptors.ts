@@ -7,11 +7,7 @@ export function intercept(client: AxiosInstance) {
       return response
     },
     (error) => {
-      if (
-        isAxiosError(error) &&
-        error.response?.status === 401 &&
-        !error.config?.url?.startsWith('auth/')
-      )
+      if (isAxiosError(error) && error.response?.status === 401 && error.config?.url !== 'auth/login/')
         window.dispatchEvent(new Event('session-expired'))
       return Promise.reject(error)
     },

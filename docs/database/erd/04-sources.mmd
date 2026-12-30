@@ -1,0 +1,48 @@
+erDiagram
+    direction TB
+    stock_move {
+        uuid id PK
+        uuid receipt_line_id FK
+        uuid document_line_id FK
+        uuid transfer_item_id FK
+        uuid count_item_id FK
+        uuid adjustment_item_id FK
+        uuid reverses_id FK, UK
+        integer effect
+    }
+    receipt_line {
+        uuid id PK
+        integer line_no
+    }
+    document_line {
+        uuid id PK
+        uuid original_line_id FK
+        integer line_no
+    }
+    count_item {
+        uuid id PK
+        bigint expected_version
+    }
+    adjustment_item {
+        uuid id PK
+        bigint expected_version
+    }
+    transfer_item {
+        uuid id PK
+        integer line_no
+    }
+    valuation {
+        uuid id PK
+        uuid move_id FK
+        uuid reversed_id FK, UK
+        integer effect
+    }
+    document_line |o..o{ document_line : "original_line_id"
+    receipt_line |o..o{ stock_move : "receipt_line_id"
+    document_line |o..o{ stock_move : "document_line_id"
+    transfer_item |o..o{ stock_move : "transfer_item_id"
+    count_item |o..o{ stock_move : "count_item_id"
+    adjustment_item |o..o{ stock_move : "adjustment_item_id"
+    stock_move |o..o| stock_move : "reverses_id"
+    stock_move ||..o{ valuation : "move_id"
+    valuation |o..o| valuation : "reversed_id"

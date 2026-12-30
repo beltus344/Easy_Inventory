@@ -1,0 +1,56 @@
+erDiagram
+    direction TB
+    fiscal_year {
+        uuid id PK
+        date starts
+    }
+    period {
+        uuid id PK
+        uuid year_id FK
+        date starts
+    }
+    journal {
+        uuid id PK
+        uuid period_id FK
+        uuid reverses_id FK, UK
+        integer effect
+    }
+    journal_line {
+        uuid id PK
+        uuid journal_id FK
+        uuid account_id FK
+        uuid party_id FK
+        uuid document_id FK
+        integer line_no
+    }
+    account {
+        uuid id PK
+        uuid parent_id FK
+        text code
+    }
+    cash_account {
+        uuid id PK
+        uuid account_id FK, UK
+        text kind
+    }
+    document {
+        uuid id PK
+        uuid party_id FK
+        uuid original_id FK
+        integer effect
+    }
+    party {
+        uuid id PK
+        text name
+    }
+    party |o..o{ document : "party_id"
+    document |o..o{ document : "original_id"
+    account |o..o{ account : "parent_id"
+    fiscal_year ||..o{ period : "year_id"
+    period ||..o{ journal : "period_id"
+    journal |o..o| journal : "reverses_id"
+    journal ||..o{ journal_line : "journal_id"
+    account ||..o{ journal_line : "account_id"
+    party |o..o{ journal_line : "party_id"
+    document |o..o{ journal_line : "document_id"
+    account ||..o| cash_account : "account_id"

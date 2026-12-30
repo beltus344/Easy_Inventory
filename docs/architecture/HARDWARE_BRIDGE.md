@@ -19,4 +19,10 @@ A future `hardware-bridge/` package would run on the managed terminal. Keep prin
 |Biometric device|Receive mapped attendance events with device event ID, time and employee code.|Verify mapping, clock offset, duplicates and offline order. Keep biometric templates and raw images out of the app.|
 |Weighing scale|Read stable weight, unit, precision and tare state.|Reject unstable, stale or unsupported readings. Do not silently convert fractional weights into the current integer-quantity checkout model.|
 
+## Store acceptance from the original guide
+
+The [Phase 13 review](../phase-13/REQUIREMENTS_RECONCILIATION.md) adds label printers and optional customer-facing displays. A label request specifies existing code, dimensions, copies and stock. Validate scan-back and reject unprintable widths. Send only customer-visible item names, prices, totals and verified or pending status to a paired display. Never expose operator identity or payment secrets. Clear it between customers.
+
+Use simulated devices and PDFs first. For an approved pilot certify one supported POS computer, scanner, thermal printer, A4/A5 printer, attendance reader and drawer. Test wired or wireless scanning, 1D and applicable QR, ESC/POS widths and cut, driver margins, compatible printer-triggered and authorized manual drawer operations, vendor attendance SDK and calibrated scale where used. Repeat with cable loss, spool failure, device restart, power loss and network interruption. Document driver and OS versions, UPS coverage, network isolation, results and operator fallback. Defer kitchen printers/displays, tablets and RFID to their industry reviews.
+
 No device service or physical integration is present. Protocol choice, device models, offline permissions, driver packaging, privacy review and hardware acceptance remain open.

@@ -8,6 +8,7 @@ import { useData, useSave } from '@/hooks/useData'
 import { useSession, useUser } from '@/stores/session'
 import { terminalId } from '@/offline/identity'
 import { can } from '@/constants/access'
+import { message } from '@/api/interceptors'
 import { mock } from '@/config'
 
 const steps: [string, Field[]][] = [
@@ -56,14 +57,24 @@ const steps: [string, Field[]][] = [
   [
     'Documents and payment',
     [
-      pick('payment', 'Preferred simulated method', ['Cash', 'UPI', 'Card']),
+      pick('payment', mock ? 'Preferred simulated method' : 'Preferred payment method', [
+        'Cash',
+        'UPI',
+        'Card',
+      ]),
       field('prefix', 'Provisional reference prefix'),
       pick('thermal', 'Thermal receipt', ['58mm', '80mm']),
       pick('paper', 'Invoice paper', ['A4', 'A5']),
       field('footer', 'Print footer', undefined, true),
     ],
   ],
-  ['Owner contact', [field('ownerName', 'Proposed owner'), field('ownerEmail', 'Owner email', 'email')]],
+  [
+    'Owner contact',
+    [
+      field('ownerName', mock ? 'Proposed owner' : 'Owner name'),
+      field('ownerEmail', 'Owner email', 'email'),
+    ],
+  ],
 ]
 export function installationChanges(d: Data, values: Row, actor: string) {
   const b = d.settings[0]
@@ -111,9 +122,36 @@ export function Setup() {
     user = useUser(),
     save = useSave(),
     b = d.settings[0]
-  const [revision, setRevision] = useState(d.revision)
+  if (!mock || !can(user, 'write:settings')) return null
+  if (b.setup === 'Complete') return <p role="status">Mock setup complete · {b.terminalName}</p>
+  return (
+    <SetupWizard
+      initial={b}
+      revision={d.revision}
+      complete={async (draft) => {
+        const changes = installationChanges(d, draft, user.id)
+        if (!(await save('Mock installation configured', ...changes))) return false
+        useSession.getState().setLocation(changes[0].row.id)
+        return true
+      }}
+    />
+  )
+}
+
+export function SetupWizard({
+  initial: b,
+  revision,
+  complete,
+}: {
+  initial?: Row
+  revision?: number
+  complete: (draft: Row, password: string) => Promise<boolean>
+}) {
+  const [startRevision, setRevision] = useState(revision)
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [params] = useSearchParams()
-  const [step, set] = useState(params.has('setup') ? 0 : -1)
+  const [step, set] = useState(!mock || params.has('setup') ? 0 : -1)
   const [draft, edit] = useState(() =>
     record({
       currency: 'INR',
@@ -128,26 +166,30 @@ export function Setup() {
   )
   const [error, fail] = useState(''),
     [busy, lock] = useState(false)
-  if (!mock || !can(user, 'write:settings')) return null
-  if (b.setup === 'Complete') return <p role="status">Mock setup complete · {b.terminalName}</p>
+  function close() {
+    setPassword('')
+    setConfirm('')
+    set(-1)
+  }
   return (
     <>
       <Button
         variant="outline"
         onClick={() => {
           edit({ ...draft, ...b })
-          setRevision(d.revision)
+          setRevision(revision)
           set(0)
         }}
       >
         Set up business
       </Button>
       {step >= 0 && (
-        <Dialog wide title={'Installation setup · ' + (step + 1) + ' of 6'} onClose={() => set(-1)}>
+        <Dialog wide title={'Installation setup · ' + (step + 1) + ' of 6'} onClose={close}>
           <div className="stack">
             <p>
-              Private development setup · Existing stock, users and sites are preserved. Owner details
-              are a proposal only.
+              {mock
+                ? 'Private development setup · Existing stock, users and sites are preserved. Owner details are a proposal only.'
+                : 'Private installation · This creates the business and its first owner.'}
             </p>
             {step < steps.length ? (
               <>
@@ -187,28 +229,50 @@ export function Setup() {
                   {draft.payment} · {draft.thermal} · {draft.paper} · {draft.prefix}
                 </p>
                 <p>
-                  Owner · {draft.ownerName} · {draft.ownerEmail}. No account or password will be created.
+                  Owner · {draft.ownerName} · {draft.ownerEmail}
+                  {mock && '. No account or password will be created.'}
                 </p>
+                {!mock && (
+                  <>
+                    <label>
+                      Owner password
+                      <input
+                        autoComplete="new-password"
+                        type="password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Confirm password
+                      <input
+                        autoComplete="new-password"
+                        type="password"
+                        value={confirm}
+                        onChange={(e) => setConfirm(e.target.value)}
+                      />
+                    </label>
+                  </>
+                )}
                 {error && <p role="alert">{error}</p>}
                 <Button
                   disabled={busy}
                   onClick={async () => {
                     lock(true)
                     try {
-                      if (d.revision !== revision) throw Error('Workspace changed. Reload before setup.')
-                      const changes = installationChanges(d, draft, user.id)
-                      if (await save('Mock installation configured', ...changes)) {
-                        useSession.getState().setLocation(changes[0].row.id)
-                        set(-1)
-                      }
+                      if (startRevision !== revision)
+                        throw Error('Workspace changed. Reload before setup.')
+                      if (!mock && (!password || password !== confirm))
+                        throw Error('Enter matching passwords.')
+                      if (await complete(draft, password)) close()
                     } catch (e) {
-                      fail(e instanceof Error ? e.message : 'Review configuration.')
+                      fail(message(e))
                     } finally {
                       lock(false)
                     }
                   }}
                 >
-                  Complete mock setup
+                  {mock ? 'Complete mock setup' : 'Create business and owner'}
                 </Button>
               </>
             )}

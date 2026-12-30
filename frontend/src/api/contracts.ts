@@ -14,12 +14,14 @@ const user = z.object({
   role: z.enum(roles),
   name: z.string().min(1),
   permissions: z.array(permission).optional(),
+  actions: z.array(z.string()).optional(),
 })
 const row = rowSchema
 const arrays = z.record(z.enum(resources), z.array(row))
-export function sessionUser(input: unknown): User {
+export function sessionUser(input: unknown, requirePermissions = false): User {
   const parsed = user.safeParse(input)
-  if (!parsed.success) throw Error('Invalid session response. Sign in again.')
+  if (!parsed.success || (requirePermissions && !parsed.data.permissions))
+    throw Error('Invalid session response. Sign in again.')
   return parsed.data
 }
 export function workspace(input: unknown, previous = -1): Data {

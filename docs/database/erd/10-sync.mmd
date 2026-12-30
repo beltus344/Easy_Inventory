@@ -1,0 +1,48 @@
+erDiagram
+    direction TB
+    terminal_grant {
+        uuid id PK
+        uuid terminal_id FK
+        bigint generation
+    }
+    command {
+        uuid id PK
+        uuid terminal_id FK
+        uuid grant_id FK
+        uuid predecessor_id FK, UK
+        text operation
+    }
+    sync_submission {
+        uuid id PK
+        uuid command_id FK, UK
+        uuid shift_ref
+    }
+    command_result {
+        uuid id PK
+        uuid command_id FK, UK
+        text status
+    }
+    sync_conflict {
+        uuid id PK
+        uuid command_id FK, UK
+        text code
+    }
+    recovery_event {
+        uuid id PK
+        uuid command_id FK
+        uuid terminal_id FK
+        text decision
+    }
+    terminal {
+        uuid id PK
+        text code
+    }
+    terminal ||..o{ terminal_grant : "terminal_id"
+    terminal |o..o{ command : "terminal_id"
+    terminal_grant |o..o{ command : "grant_id"
+    command |o..o| command : "predecessor_id"
+    command ||..o| sync_submission : "command_id"
+    command ||..o| command_result : "command_id"
+    command ||..o| sync_conflict : "command_id"
+    command |o..o{ recovery_event : "command_id"
+    terminal ||..o{ recovery_event : "terminal_id"

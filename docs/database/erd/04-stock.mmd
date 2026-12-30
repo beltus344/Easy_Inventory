@@ -1,0 +1,66 @@
+erDiagram
+    direction TB
+    stock_balance {
+        uuid id PK
+        text condition
+    }
+    stock_move {
+        uuid id PK
+        uuid command_id FK
+        uuid balance_id FK
+        uuid count_item_id FK
+        uuid adjustment_item_id FK
+        uuid reverses_id FK, UK
+        integer effect
+    }
+    valuation {
+        uuid id PK
+        uuid move_id FK
+        uuid command_id FK
+        uuid reversed_id FK, UK
+        integer effect
+    }
+    adjustment {
+        uuid id PK
+        uuid command_id FK, UK
+        text reason
+    }
+    adjustment_item {
+        uuid id PK
+        uuid adjustment_id FK
+        uuid balance_id FK
+        bigint expected_version
+    }
+    stock_count {
+        uuid id PK
+        uuid opened_id FK, UK
+        uuid posted_id FK, UK
+        text status
+    }
+    count_item {
+        uuid id PK
+        uuid count_id FK
+        uuid balance_id FK
+        bigint expected_version
+    }
+    command {
+        uuid id PK
+        uuid predecessor_id FK, UK
+        text operation
+    }
+    command |o..o| command : "predecessor_id"
+    command ||..o| stock_count : "opened_id"
+    command |o..o| stock_count : "posted_id"
+    stock_count ||..o{ count_item : "count_id"
+    stock_balance ||..o{ count_item : "balance_id"
+    command ||..o| adjustment : "command_id"
+    adjustment ||..o{ adjustment_item : "adjustment_id"
+    stock_balance ||..o{ adjustment_item : "balance_id"
+    command ||..o{ stock_move : "command_id"
+    stock_balance ||..o{ stock_move : "balance_id"
+    count_item |o..o{ stock_move : "count_item_id"
+    adjustment_item |o..o{ stock_move : "adjustment_item_id"
+    stock_move |o..o| stock_move : "reverses_id"
+    stock_move ||..o{ valuation : "move_id"
+    command ||..o{ valuation : "command_id"
+    valuation |o..o| valuation : "reversed_id"

@@ -9,6 +9,7 @@
 *.local.env
 
 # Credentials, local key material and deployment secrets
+easy-inventory-setup-*.txt
 .secrets/
 secrets/
 .secrets

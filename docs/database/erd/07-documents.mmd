@@ -1,0 +1,50 @@
+erDiagram
+    direction TB
+    document {
+        uuid id PK
+        uuid series_id FK
+        uuid original_id FK
+        integer effect
+    }
+    document_line {
+        uuid id PK
+        uuid document_id FK
+        uuid original_line_id FK
+        integer line_no
+    }
+    snapshot {
+        uuid id PK
+        uuid document_id FK, UK
+        integer format_version
+    }
+    document_event {
+        uuid id PK
+        uuid document_id FK
+        uuid related_id FK
+        text event
+    }
+    discount {
+        uuid id PK
+        uuid document_id FK
+        uuid line_id FK
+        integer ordinal
+    }
+    tax_fact {
+        uuid id PK
+        uuid line_id FK
+        text component
+    }
+    number_series {
+        uuid id PK
+        text namespace
+    }
+    number_series |o..o{ document : "series_id"
+    document |o..o{ document : "original_id"
+    document ||..o{ document_line : "document_id"
+    document_line |o..o{ document_line : "original_line_id"
+    document ||..o| snapshot : "document_id"
+    document ||..o{ document_event : "document_id"
+    document |o..o{ document_event : "related_id"
+    document ||..o{ discount : "document_id"
+    document_line |o..o{ discount : "line_id"
+    document_line ||..o{ tax_fact : "line_id"

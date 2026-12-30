@@ -1,0 +1,50 @@
+erDiagram
+    direction TB
+    price_list {
+        uuid id PK
+        text code
+    }
+    price {
+        uuid id PK
+        uuid sku_id FK
+        uuid list_id FK
+        uuid site_id FK
+        numeric amount
+    }
+    sku {
+        uuid id PK
+        text code
+    }
+    site {
+        uuid id PK
+        text code
+    }
+    lot {
+        uuid id PK
+        uuid sku_id FK
+        text code
+    }
+    serial {
+        uuid id PK
+        uuid sku_id FK
+        uuid lot_id FK
+        text code
+    }
+    stock_balance {
+        uuid id PK
+        uuid site_id FK
+        uuid sku_id FK
+        uuid lot_id FK
+        uuid serial_id FK
+        text condition
+    }
+    sku ||..o{ price : "sku_id"
+    price_list ||..o{ price : "list_id"
+    site |o..o{ price : "site_id"
+    sku ||..o{ lot : "sku_id"
+    sku ||..o{ serial : "sku_id"
+    lot |o..o{ serial : "lot_id"
+    site ||..o{ stock_balance : "site_id"
+    sku ||..o{ stock_balance : "sku_id"
+    lot |o..o{ stock_balance : "lot_id"
+    serial |o..o{ stock_balance : "serial_id"

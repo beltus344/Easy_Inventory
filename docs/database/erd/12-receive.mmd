@@ -1,0 +1,38 @@
+erDiagram
+    direction TB
+    command {
+        uuid id PK
+        uuid actor_id FK
+        uuid predecessor_id FK, UK
+        text operation
+    }
+    app_user {
+        uuid id PK
+        text email
+    }
+    purchase_order {
+        uuid id PK
+        uuid command_id FK, UK
+        text reference
+    }
+    approval {
+        uuid id PK
+        uuid order_id FK
+        uuid actor_id FK
+        uuid command_id FK, UK
+        bigint order_version
+    }
+    goods_receipt {
+        uuid id PK
+        uuid order_id FK
+        uuid command_id FK, UK
+        text reference
+    }
+    app_user ||..o{ command : "actor_id"
+    command |o..o| command : "predecessor_id"
+    command ||..o| purchase_order : "command_id"
+    purchase_order ||..o{ approval : "order_id"
+    app_user ||..o{ approval : "actor_id"
+    command ||..o| approval : "command_id"
+    purchase_order ||..o{ goods_receipt : "order_id"
+    command ||..o| goods_receipt : "command_id"

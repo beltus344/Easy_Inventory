@@ -1,0 +1,38 @@
+erDiagram
+    direction TB
+    period {
+        uuid id PK
+        uuid closed_by_id FK
+        date starts
+    }
+    app_user {
+        uuid id PK
+        text email
+    }
+    command {
+        uuid id PK
+        uuid actor_id FK
+        uuid predecessor_id FK, UK
+        text operation
+    }
+    payment_verification {
+        uuid id PK
+        uuid command_id FK
+        uuid tender_uuid
+    }
+    cash_movement {
+        uuid id PK
+        uuid command_id FK
+        integer effect
+    }
+    document_offset {
+        uuid id PK
+        uuid command_id FK
+        bigint amount
+    }
+    app_user ||..o{ command : "actor_id"
+    command |o..o| command : "predecessor_id"
+    app_user |o..o{ period : "closed_by_id"
+    command ||..o{ document_offset : "command_id"
+    command ||..o{ payment_verification : "command_id"
+    command ||..o{ cash_movement : "command_id"

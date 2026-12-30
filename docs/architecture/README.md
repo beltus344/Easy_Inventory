@@ -2,6 +2,15 @@
 
 One Git root contains the application and shared documentation. The current package is self-contained in `frontend/`, including its npm scripts, lockfile, Vite configuration, public environment files and tests. Additional applications can own their own tooling alongside it. No workspace package manager is required to run this app.
 
+## Phase 13 design
+
+The [historical master](PROJECT_MASTER.md) is archived verbatim. Follow the [requirements review](../phase-13/REQUIREMENTS_RECONCILIATION.md) and [current decisions](ARCHITECTURE_DECISIONS.md) for precedence.
+
+- [System boundaries](BACKEND_ARCHITECTURE.md), [Django applications](DJANGO_APP_STRUCTURE.md) and [database model](../database/DATABASE_ARCHITECTURE.md)
+- [Identity and access](AUTHENTICATION_DESIGN.md), [offline processing](OFFLINE_SYNC_DESIGN.md) and [workers](REDIS_CELERY_DESIGN.md)
+- [Server configuration](BACKEND_ENVIRONMENT.md), [Coolify design](COOLIFY_DESIGN.md) and [device bridge](HARDWARE_BRIDGE.md)
+- [Implementation sequence](BACKEND_DEVELOPMENT_ROADMAP.md), [open decisions](../phase-13/OPEN_DECISIONS.md) and [review report](../phase-13/ARCHITECTURE_REPORT.md)
+
 ## Current tree
 
 ```text
@@ -16,7 +25,8 @@ Easy Inventory/
 │   ├── api/
 │   ├── architecture/
 │   ├── backend-handoff/
-│   └── database/
+│   ├── database/
+│   └── phase-13/
 └── frontend/             existing application
 ```
 
@@ -74,7 +84,7 @@ frontend/src/
 └── utils/
 ```
 
-The inspected tree contains 93 tracked source files. Git does not preserve empty directories on a new checkout. The four empty local directories have no effect on the application.
+The inspected tree contains 106 tracked source files at `127a01a`. Git does not preserve empty directories on a new checkout. The four empty local directories have no effect on the application.
 
 ## Review findings
 

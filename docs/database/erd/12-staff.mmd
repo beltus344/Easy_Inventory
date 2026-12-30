@@ -1,0 +1,62 @@
+erDiagram
+    direction TB
+    branch {
+        uuid id PK
+        text code
+    }
+    employment {
+        uuid id PK
+        uuid employee_id FK
+        uuid branch_id FK
+        date starts
+    }
+    employee {
+        uuid id PK
+        text number
+    }
+    site {
+        uuid id PK
+        uuid branch_id FK
+        text code
+    }
+    work_shift {
+        uuid id PK
+        uuid employee_id FK
+        uuid site_id FK
+        timestamptz starts
+    }
+    punch {
+        uuid id PK
+        uuid command_id FK, UK
+        uuid employee_id FK
+        uuid site_id FK
+        uuid corrected_id FK
+        text source
+    }
+    workday {
+        uuid id PK
+        uuid employee_id FK
+        uuid shift_id FK
+        uuid last_command_id FK
+        date business_date
+    }
+    command {
+        uuid id PK
+        uuid site_id FK
+        uuid predecessor_id FK, UK
+        text operation
+    }
+    branch ||..o{ site : "branch_id"
+    site |o..o{ command : "site_id"
+    command |o..o| command : "predecessor_id"
+    employee ||..o{ employment : "employee_id"
+    branch ||..o{ employment : "branch_id"
+    employee ||..o{ work_shift : "employee_id"
+    site ||..o{ work_shift : "site_id"
+    command ||..o| punch : "command_id"
+    employee ||..o{ punch : "employee_id"
+    site ||..o{ punch : "site_id"
+    punch |o..o{ punch : "corrected_id"
+    employee ||..o{ workday : "employee_id"
+    work_shift |o..o{ workday : "shift_id"
+    command ||..o{ workday : "last_command_id"

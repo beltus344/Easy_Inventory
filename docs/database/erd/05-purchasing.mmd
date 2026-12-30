@@ -1,0 +1,50 @@
+erDiagram
+    direction TB
+    supplier {
+        uuid id PK
+        integer terms_days
+    }
+    purchase_order {
+        uuid id PK
+        uuid supplier_id FK
+        uuid site_id FK
+        text reference
+    }
+    order_line {
+        uuid id PK
+        uuid order_id FK
+        uuid sku_id FK
+        integer line_no
+    }
+    approval {
+        uuid id PK
+        uuid order_id FK
+        bigint order_version
+    }
+    goods_receipt {
+        uuid id PK
+        uuid order_id FK
+        text reference
+    }
+    receipt_line {
+        uuid id PK
+        uuid receipt_id FK
+        uuid order_line_id FK
+        integer line_no
+    }
+    sku {
+        uuid id PK
+        text code
+    }
+    site {
+        uuid id PK
+        text code
+    }
+    supplier ||..o{ purchase_order : "supplier_id"
+    site ||..o{ purchase_order : "site_id"
+    purchase_order ||..o{ order_line : "order_id"
+    sku ||..o{ order_line : "sku_id"
+    purchase_order ||..o{ approval : "order_id"
+    purchase_order ||..o{ goods_receipt : "order_id"
+    goods_receipt ||..o{ receipt_line : "receipt_id"
+    order_line ||..o{ receipt_line : "order_line_id"

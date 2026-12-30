@@ -26,6 +26,7 @@ export default function Auth({ mode = 'login' }: { mode?: Mode }) {
   const login = mode === 'login',
     forgot = mode === 'forgot',
     change = mode === 'change'
+  const emailKey = mock ? 'saved-email' : 'connected-email'
   const [visible, toggle] = useState(false)
   const [params] = useSearchParams()
   const navigate = useNavigate()
@@ -49,11 +50,11 @@ export default function Auth({ mode = 'login' }: { mode?: Mode }) {
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
-      email: user?.email ?? params.get('email') ?? localStorage.getItem('saved-email') ?? '',
-      token: params.get('token') ?? '',
+      email: user?.email ?? (mock ? params.get('email') : null) ?? localStorage.getItem(emailKey) ?? '',
+      token: mock ? (params.get('token') ?? '') : '',
       password: '',
       old: '',
-      remember: !!localStorage.getItem('saved-email'),
+      remember: !!localStorage.getItem(emailKey),
     },
   })
   const form = (
@@ -63,18 +64,24 @@ export default function Auth({ mode = 'login' }: { mode?: Mode }) {
         try {
           const { data } = await api.post<User & { token?: string }>(authPath(mode), values)
           if (login) {
-            const identity = sessionUser(data)
-            if (values.remember) localStorage.setItem('saved-email', values.email)
-            else localStorage.removeItem('saved-email')
+            const identity = sessionUser(data, !mock)
+            if (values.remember) localStorage.setItem(emailKey, values.email)
+            else localStorage.removeItem(emailKey)
             setUser(identity)
             navigate(home(identity), { replace: true })
             toast.success('Signed in')
           } else if (forgot) {
-            toast.info('If the account exists, follow the reset link.')
+            toast.info(
+              mock
+                ? 'If the account exists, follow the reset link.'
+                : 'If the account exists, check your email for a reset code.',
+            )
             navigate(
               mock && data.token
                 ? '/reset-password?' + new URLSearchParams({ email: values.email, token: data.token })
-                : '/login',
+                : mock
+                  ? '/login'
+                  : '/reset-password',
             )
           } else {
             toast.success(mock ? 'Demo password updated until reload.' : 'Password updated.')
@@ -93,7 +100,7 @@ export default function Auth({ mode = 'login' }: { mode?: Mode }) {
           {login
             ? 'Sign in to your ' + brand.name + ' account.'
             : forgot
-              ? 'Enter your account email to request a reset link.'
+              ? 'Enter your account email to request a password reset.'
               : 'Choose a password of at least 8 characters.'}
         </p>
       </div>
@@ -125,7 +132,7 @@ export default function Auth({ mode = 'login' }: { mode?: Mode }) {
       {mode === 'reset' && (
         <label>
           Reset token
-          <input {...register('token')} />
+          <input type={mock ? 'text' : 'password'} autoComplete="off" {...register('token')} />
         </label>
       )}
       {!forgot && (
@@ -174,7 +181,9 @@ export default function Auth({ mode = 'login' }: { mode?: Mode }) {
           : login
             ? 'Sign in'
             : forgot
-              ? 'Send reset link'
+              ? mock
+                ? 'Send reset link'
+                : 'Send reset code'
               : 'Update password'}
         <ArrowRight />
       </Button>

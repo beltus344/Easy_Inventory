@@ -1,0 +1,54 @@
+erDiagram
+    direction TB
+    unit {
+        uuid id PK
+        text code
+    }
+    order_line {
+        uuid id PK
+        uuid sku_id FK
+        uuid unit_id FK
+        integer line_no
+    }
+    receipt_line {
+        uuid id PK
+        uuid order_line_id FK
+        uuid lot_id FK
+        uuid serial_id FK
+        integer line_no
+    }
+    lot {
+        uuid id PK
+        uuid sku_id FK
+        text code
+    }
+    serial {
+        uuid id PK
+        uuid sku_id FK
+        uuid lot_id FK
+        text code
+    }
+    sku {
+        uuid id PK
+        uuid base_unit_id FK
+        text code
+    }
+    document_line {
+        uuid id PK
+        uuid original_line_id FK
+        uuid sku_id FK
+        uuid unit_id FK
+        integer line_no
+    }
+    unit ||..o{ sku : "base_unit_id"
+    sku ||..o{ lot : "sku_id"
+    sku ||..o{ serial : "sku_id"
+    lot |o..o{ serial : "lot_id"
+    sku ||..o{ order_line : "sku_id"
+    unit ||..o{ order_line : "unit_id"
+    order_line ||..o{ receipt_line : "order_line_id"
+    lot |o..o{ receipt_line : "lot_id"
+    serial |o..o{ receipt_line : "serial_id"
+    document_line |o..o{ document_line : "original_line_id"
+    sku |o..o{ document_line : "sku_id"
+    unit |o..o{ document_line : "unit_id"

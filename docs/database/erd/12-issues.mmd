@@ -1,0 +1,64 @@
+erDiagram
+    direction TB
+    app_user {
+        uuid id PK
+        text email
+    }
+    discount {
+        uuid id PK
+        uuid document_id FK
+        uuid approved_by_id FK
+        integer ordinal
+    }
+    sale {
+        uuid id PK
+        uuid document_id FK, UK
+        uuid operator_id FK
+        uuid customer_id FK
+        uuid cart_uuid
+    }
+    customer {
+        uuid id PK
+        numeric discount
+    }
+    document {
+        uuid id PK
+        uuid command_id FK
+        uuid original_id FK
+        integer effect
+    }
+    document_event {
+        uuid id PK
+        uuid document_id FK
+        uuid command_id FK
+        uuid related_id FK
+        text event
+    }
+    goods_return {
+        uuid id PK
+        uuid original_id FK
+        uuid credit_id FK, UK
+        uuid command_id FK, UK
+        text reason
+    }
+    command {
+        uuid id PK
+        uuid actor_id FK
+        uuid predecessor_id FK, UK
+        text operation
+    }
+    app_user ||..o{ command : "actor_id"
+    command |o..o| command : "predecessor_id"
+    command ||..o{ document : "command_id"
+    document |o..o{ document : "original_id"
+    document ||..o{ document_event : "document_id"
+    command ||..o{ document_event : "command_id"
+    document |o..o{ document_event : "related_id"
+    document ||..o{ discount : "document_id"
+    app_user |o..o{ discount : "approved_by_id"
+    document ||..o| sale : "document_id"
+    app_user ||..o{ sale : "operator_id"
+    customer |o..o{ sale : "customer_id"
+    document ||..o{ goods_return : "original_id"
+    document ||..o| goods_return : "credit_id"
+    command ||..o| goods_return : "command_id"

@@ -1,0 +1,76 @@
+erDiagram
+    direction TB
+    installation {
+        uuid id PK
+        text state
+    }
+    branch {
+        uuid id PK
+        uuid installation_id FK
+        text code
+    }
+    site {
+        uuid id PK
+        uuid branch_id FK
+        text code
+    }
+    command {
+        uuid id PK
+        uuid installation_id FK
+        uuid actor_id FK
+        uuid site_id FK
+        uuid predecessor_id FK, UK
+        text operation
+    }
+    document {
+        uuid id PK
+        uuid command_id FK
+        uuid site_id FK
+        uuid original_id FK
+        integer effect
+    }
+    stock_move {
+        uuid id PK
+        uuid command_id FK
+        uuid reverses_id FK, UK
+        integer effect
+    }
+    payment {
+        uuid id PK
+        uuid command_id FK
+        uuid site_id FK
+        integer effect
+    }
+    journal {
+        uuid id PK
+        uuid command_id FK
+        uuid site_id FK
+        uuid reverses_id FK, UK
+        integer effect
+    }
+    app_user {
+        uuid id PK
+        text email
+    }
+    command_result {
+        uuid id PK
+        uuid command_id FK, UK
+        text status
+    }
+    installation ||..o{ branch : "installation_id"
+    branch ||..o{ site : "branch_id"
+    installation ||..o{ command : "installation_id"
+    app_user ||..o{ command : "actor_id"
+    site |o..o{ command : "site_id"
+    command |o..o| command : "predecessor_id"
+    command ||..o| command_result : "command_id"
+    command ||..o{ document : "command_id"
+    site ||..o{ document : "site_id"
+    document |o..o{ document : "original_id"
+    command ||..o{ stock_move : "command_id"
+    stock_move |o..o| stock_move : "reverses_id"
+    command ||..o{ journal : "command_id"
+    site |o..o{ journal : "site_id"
+    journal |o..o| journal : "reverses_id"
+    command ||..o{ payment : "command_id"
+    site ||..o{ payment : "site_id"

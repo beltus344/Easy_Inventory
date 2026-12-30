@@ -1,5 +1,9 @@
 # Data ownership and persistence
 
+## Phase 13 design
+
+Start with the [database architecture](DATABASE_ARCHITECTURE.md), [field dictionary](DATA_DICTIONARY.md), [ER diagrams](erd/README.md) and [all foreign keys](erd/RELATIONSHIPS.md). Review the [constraints](DATABASE_CONSTRAINTS.md), [indexes](INDEXING_STRATEGY.md), [inventory ledger](INVENTORY_LEDGER_DESIGN.md), [financial transactions](FINANCIAL_TRANSACTION_DESIGN.md), [concurrency](CONCURRENCY_CONTROL.md) and [migration sequence](MIGRATION_STRATEGY.md) before approving implementation. No server schema exists yet.
+
 ## Running frontend
 
 [EasyInventoryDB](../../frontend/src/offline/database.ts) is the browser's local Dexie database. Version 2 keeps the 15 version 1 stores and adds queue and log indexes. [Startup](../../frontend/src/main.tsx) opens it automatically when offline support is enabled. No URL, database user or installation script is involved. Development uses a separate [EasyInventoryMockService](../../frontend/src/mocks/state.ts) for synthetic server state.

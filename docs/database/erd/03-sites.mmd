@@ -1,0 +1,52 @@
+erDiagram
+    direction TB
+    installation {
+        uuid id PK
+        text state
+    }
+    business_settings {
+        uuid id PK
+        uuid installation_id FK, UK
+        jsonb payment_preferences
+    }
+    registration {
+        uuid id PK
+        uuid installation_id FK
+        text gstin
+    }
+    branch {
+        uuid id PK
+        uuid installation_id FK
+        uuid registration_id FK
+        text code
+    }
+    site {
+        uuid id PK
+        uuid branch_id FK
+        text code
+    }
+    warehouse {
+        uuid id PK
+        uuid site_id FK, UK
+        text name
+    }
+    terminal {
+        uuid id PK
+        uuid branch_id FK
+        text code
+    }
+    terminal_site {
+        uuid id PK
+        uuid terminal_id FK
+        uuid site_id FK
+        boolean enabled
+    }
+    installation ||..o| business_settings : "installation_id"
+    installation ||..o{ registration : "installation_id"
+    installation ||..o{ branch : "installation_id"
+    registration |o..o{ branch : "registration_id"
+    branch ||..o{ site : "branch_id"
+    site ||..o| warehouse : "site_id"
+    branch ||..o{ terminal : "branch_id"
+    terminal ||..o{ terminal_site : "terminal_id"
+    site ||..o{ terminal_site : "site_id"

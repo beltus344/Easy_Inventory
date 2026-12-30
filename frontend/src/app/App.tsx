@@ -2,7 +2,7 @@ import { sessionUser } from '@/api/contracts'
 import { clearCatalog } from '@/offline/privacy'
 import { toast } from 'sonner'
 import { PWA } from './PWA'
-import { env } from '@/config'
+import { env, mock } from '@/config'
 import { useEffect, useState } from 'react'
 import { api } from '@/api/client'
 import { authPath } from '@/api/endpoints'
@@ -16,10 +16,11 @@ export default function App() {
   const user = useSession((s) => s.user)
   const setUser = useSession((s) => s.setUser)
   useEffect(() => {
-    api
-      .get<User>(authPath('session'))
+    const bootstrap = mock ? Promise.resolve() : api.get('auth/csrf/')
+    bootstrap
+      .then(() => api.get<User>(authPath('session')))
       .then((r) => {
-        setUser(sessionUser(r.data))
+        setUser(sessionUser(r.data, !mock))
       })
       .catch((e) => {
         setUser(null)
@@ -27,7 +28,8 @@ export default function App() {
       })
       .finally(() => setReady(true))
     function expire() {
-      void clearCatalog().catch(() => toast.error('Unable to remove cached catalog. Check storage.'))
+      if (mock)
+        void clearCatalog().catch(() => toast.error('Unable to remove cached catalog. Check storage.'))
       query.clear()
       setUser(null)
     }

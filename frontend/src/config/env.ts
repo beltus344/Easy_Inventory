@@ -18,8 +18,8 @@ export const config = z.strictObject({
   VITE_APP_VERSION: z.string().regex(/^\d+\.\d+\.\d+$/),
   VITE_APP_ENV: z.enum(['development', 'production', 'test', 'staging']),
   VITE_API_BASE_URL: z.union([
-    z.string().regex(/^\/api\/v1\/?$/),
-    publicUrl.pipe(z.string().regex(/^https?:\/\/[^/]+\/api\/v1\/?$/)),
+    z.string().regex(/^\/api\/v[12]\/?$/),
+    publicUrl.pipe(z.string().regex(/^https?:\/\/[^/]+\/api\/v[12]\/?$/)),
   ]),
   VITE_ENABLE_MOCK_API: flag,
   VITE_ENABLE_OFFLINE: flag,

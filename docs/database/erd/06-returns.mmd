@@ -1,0 +1,55 @@
+erDiagram
+    direction TB
+    document {
+        uuid id PK
+        uuid original_id FK
+        integer effect
+    }
+    goods_return {
+        uuid id PK
+        uuid original_id FK
+        uuid credit_id FK, UK
+        text reason
+    }
+    return_item {
+        uuid id PK
+        uuid return_id FK
+        uuid credit_line_id FK, UK
+        uuid original_line_id FK
+        text disposition
+    }
+    document_line {
+        uuid id PK
+        uuid document_id FK
+        uuid original_line_id FK
+        integer line_no
+    }
+    refund {
+        uuid id PK
+        uuid payment_id FK, UK
+        uuid original_payment_id FK
+        uuid return_id FK
+    }
+    payment {
+        uuid id PK
+        integer effect
+    }
+    allocation {
+        uuid id PK
+        uuid payment_id FK
+        uuid document_id FK
+        bigint amount
+    }
+    document |o..o{ document : "original_id"
+    document ||..o{ document_line : "document_id"
+    document_line |o..o{ document_line : "original_line_id"
+    document ||..o{ goods_return : "original_id"
+    document ||..o| goods_return : "credit_id"
+    goods_return ||..o{ return_item : "return_id"
+    document_line ||..o| return_item : "credit_line_id"
+    document_line ||..o{ return_item : "original_line_id"
+    payment ||..o{ allocation : "payment_id"
+    document ||..o{ allocation : "document_id"
+    payment ||..o| refund : "payment_id"
+    payment ||..o{ refund : "original_payment_id"
+    goods_return ||..o{ refund : "return_id"

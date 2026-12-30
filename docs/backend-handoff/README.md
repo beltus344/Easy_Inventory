@@ -6,7 +6,11 @@
 
 Start with the [integration plan](INTEGRATION_PLAN.md) and [OpenAPI proposal](API_SPECIFICATION.yaml). Review the [route and model inventory](DOMAIN_MODELS.md), [persistence requirements](DATABASE_REQUIREMENTS.md), [permission matrix](PERMISSION_MATRIX.md), [transaction and approval rules](TRANSACTION_RULES.md) and [offline protocol](OFFLINE_SYNC_PROTOCOL.md). The [hardware proposal](../architecture/HARDWARE_BRIDGE.md) remains separate from the web application.
 
-## Recommended future structure
+## Phase 13 refinement
+
+Use the [architecture report](../phase-13/ARCHITECTURE_REPORT.md), [application owners](../architecture/DJANGO_APP_STRUCTURE.md), [ER diagrams](../database/erd/README.md) and [contract review](../api/API_CONTRACT_REVIEW.md) for the current proposal. The earlier folder names below remain part of the Phase 12 record.
+
+## Phase 12 suggested structure
 
 Use one Python codebase and Django project, split into domain applications. Django REST Framework provides the HTTP boundary. The web process and Celery workers use the same domain services and release version.
 

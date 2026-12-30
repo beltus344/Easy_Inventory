@@ -1,0 +1,52 @@
+erDiagram
+    direction TB
+    product {
+        uuid id PK
+        uuid category_id FK
+        uuid brand_id FK
+        text name
+    }
+    category {
+        uuid id PK
+        uuid parent_id FK
+        text name
+    }
+    brand {
+        uuid id PK
+        text name
+    }
+    sku {
+        uuid id PK
+        uuid product_id FK
+        uuid base_unit_id FK
+        uuid tax_class_id FK
+        text code
+    }
+    barcode {
+        uuid id PK
+        uuid sku_id FK
+        text value
+    }
+    unit {
+        uuid id PK
+        text code
+    }
+    unit_conversion {
+        uuid id PK
+        uuid sku_id FK
+        uuid unit_id FK
+        bigint numerator
+    }
+    tax_class {
+        uuid id PK
+        text system
+    }
+    category |o..o{ category : "parent_id"
+    category |o..o{ product : "category_id"
+    brand |o..o{ product : "brand_id"
+    product ||..o{ sku : "product_id"
+    unit ||..o{ sku : "base_unit_id"
+    tax_class |o..o{ sku : "tax_class_id"
+    sku ||..o{ unit_conversion : "sku_id"
+    unit ||..o{ unit_conversion : "unit_id"
+    sku ||..o{ barcode : "sku_id"

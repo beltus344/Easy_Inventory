@@ -1,0 +1,54 @@
+erDiagram
+    direction TB
+    app_user {
+        uuid id PK
+        text email
+    }
+    audit_event {
+        uuid id PK
+        uuid actor_id FK
+        uuid command_id FK
+        uuid request_id
+    }
+    command {
+        uuid id PK
+        uuid installation_id FK
+        uuid actor_id FK
+        uuid predecessor_id FK, UK
+        text operation
+    }
+    job {
+        uuid id PK
+        uuid command_id FK
+        uuid requester_id FK
+        text task
+    }
+    notification {
+        uuid id PK
+        uuid user_id FK
+        text event_key
+    }
+    notification_preference {
+        uuid id PK
+        uuid user_id FK
+        text event_type
+    }
+    system_setting {
+        uuid id PK
+        uuid installation_id FK
+        text code
+    }
+    installation {
+        uuid id PK
+        text state
+    }
+    installation ||..o{ command : "installation_id"
+    app_user ||..o{ command : "actor_id"
+    command |o..o| command : "predecessor_id"
+    app_user |o..o{ audit_event : "actor_id"
+    command |o..o{ audit_event : "command_id"
+    installation ||..o{ system_setting : "installation_id"
+    command |o..o{ job : "command_id"
+    app_user |o..o{ job : "requester_id"
+    app_user ||..o{ notification_preference : "user_id"
+    app_user ||..o{ notification : "user_id"

@@ -1,0 +1,42 @@
+erDiagram
+    direction TB
+    app_user {
+        uuid id PK
+        text email
+    }
+    role {
+        uuid id PK
+        text name
+    }
+    permission {
+        uuid id PK
+        text code
+    }
+    role_permission {
+        uuid id PK
+        uuid role_id FK
+        uuid permission_id FK
+        boolean enabled
+    }
+    user_role {
+        uuid id PK
+        uuid user_id FK
+        uuid role_id FK
+        boolean enabled
+    }
+    login_session {
+        uuid id PK
+        uuid user_id FK
+        bigint epoch
+    }
+    login_event {
+        uuid id PK
+        uuid user_id FK
+        uuid request_id
+    }
+    role ||..o{ role_permission : "role_id"
+    permission ||..o{ role_permission : "permission_id"
+    app_user ||..o{ user_role : "user_id"
+    role ||..o{ user_role : "role_id"
+    app_user ||..o{ login_session : "user_id"
+    app_user |o..o{ login_event : "user_id"

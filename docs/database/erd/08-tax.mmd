@@ -1,0 +1,56 @@
+erDiagram
+    direction TB
+    registration {
+        uuid id PK
+        text gstin
+    }
+    tax_policy {
+        uuid id PK
+        uuid registration_id FK
+        date effective_from
+    }
+    tax_rate {
+        uuid id PK
+        uuid policy_id FK
+        uuid classification_id FK
+        text component
+    }
+    tax_class {
+        uuid id PK
+        text system
+    }
+    tax_fact {
+        uuid id PK
+        uuid line_id FK
+        uuid rate_id FK
+        text component
+    }
+    document_line {
+        uuid id PK
+        uuid document_id FK
+        uuid original_line_id FK
+        uuid sku_id FK
+        integer line_no
+    }
+    document {
+        uuid id PK
+        uuid registration_id FK
+        uuid original_id FK
+        integer effect
+    }
+    sku {
+        uuid id PK
+        uuid tax_class_id FK
+        text code
+    }
+    registration |o..o{ tax_policy : "registration_id"
+    tax_policy ||..o{ tax_rate : "policy_id"
+    tax_class ||..o{ tax_rate : "classification_id"
+    tax_class |o..o{ sku : "tax_class_id"
+    registration |o..o{ document : "registration_id"
+    document |o..o{ document : "original_id"
+    document ||..o{ document_line : "document_id"
+    document_line |o..o{ document_line : "original_line_id"
+    sku |o..o{ document_line : "sku_id"
+    document_line ||..o{ tax_fact : "line_id"
+    tax_rate |o..o{ tax_fact : "rate_id"
