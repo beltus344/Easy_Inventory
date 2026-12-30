@@ -17,9 +17,9 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Title, Tabs } from '@/components/shared/Common'
 import { type Row, stockByProduct } from '@/types/domain'
-import { money } from '@/utils/format'
+import { money, today } from '@/utils/format'
 import { message } from '@/api/interceptors'
-import { postsStock, buildSale, postings, type Sale } from '../sales/transactions'
+import { expiredForSale, postsStock, buildSale, postings, type Sale } from '../sales/transactions'
 import { calculate, priceFor, type Item } from '../taxation/calculation'
 import { Preview } from '../billing/Preview'
 import { Shift } from './Shift'
@@ -64,6 +64,7 @@ function Register({ site, invoice, exit }: Props & { site: string }) {
   const shift = openShift(d, user.id, site)
   const customer = d.customers.find((r) => r.id === cart.customer)
   const [limit, showMore] = useState(48)
+  const day = today()
   const counts = useMemo(() => stockByProduct(d.stock, site), [d.stock, site])
   const available = (id: string) => counts.get(id) || 0
   const categories = useMemo(
@@ -86,6 +87,17 @@ function Register({ site, invoice, exit }: Props & { site: string }) {
   )
 
   function update(id: string, qty: number, override?: number | null) {
+    if (
+      qty > 0 &&
+      postsStock(cart) &&
+      expiredForSale(
+        d.products.find((p) => p.id === id),
+        today(),
+      )
+    ) {
+      toast.error('This product has expired.')
+      return
+    }
     const current = controller.current()
     const other = current.items.filter((l) => l.product !== id),
       existing = current.items.find((l) => l.product === id)
@@ -287,15 +299,20 @@ function Register({ site, invoice, exit }: Props & { site: string }) {
               <button
                 className="panel"
                 key={p.id}
-                disabled={postsStock(cart) && available(p.id) < 1}
+                disabled={postsStock(cart) && (expiredForSale(p, day) || available(p.id) < 1)}
                 onClick={() => add(p)}
               >
                 {p.image ? <img src={p.image} alt="" /> : <Package />}
                 <b>
                   {p.name} {p.variant}
                 </b>
-                <small className={available(p.id) < 1 ? 'unavailable' : ''}>
-                  {p.sku} · {available(p.id) < 1 ? 'Out of stock' : available(p.id) + ' left'}
+                <small className={expiredForSale(p, day) || available(p.id) < 1 ? 'unavailable' : ''}>
+                  {p.sku} ·{' '}
+                  {expiredForSale(p, day)
+                    ? 'Expired'
+                    : available(p.id) < 1
+                      ? 'Out of stock'
+                      : available(p.id) + ' left'}
                 </small>
                 <strong>{money(priceFor(p, customer))}</strong>
               </button>

@@ -99,7 +99,19 @@ export default function Connected({ children }: { children: ReactNode }) {
           <Link className="link" to={home(user)}>
             Home
           </Link>
-          {(['products', 'categories', 'customers', 'suppliers', 'accounting', 'billing'] as const)
+          {(
+            [
+              'products',
+              'categories',
+              'inventory',
+              'purchases',
+              'customers',
+              'suppliers',
+              'accounting',
+              'billing',
+              'settings',
+            ] as const
+          )
             .filter((key) => can(user, key))
             .map((key) => (
               <Link key={key} className="link" to={'/' + key}>
@@ -123,8 +135,8 @@ export default function Connected({ children }: { children: ReactNode }) {
           </p>
           {can(user, 'branches') && <Locations />}
           <p role="status">
-            Connected to Easy Inventory. Stock, purchasing, sales, document issuance and financial
-            posting are pending integration.
+            Connected to Easy Inventory. Sales, document issuance and financial posting are pending
+            integration.
           </p>
         </section>
       )}

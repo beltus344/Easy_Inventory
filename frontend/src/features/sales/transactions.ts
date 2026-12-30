@@ -4,7 +4,7 @@ import { drawer, openShift } from '../payments/cash'
 import { record, change, isSale, type Row, type Data, type Change } from '@/types/domain'
 import { move } from '../inventory/stock'
 import { calculate, type Cart, type Line } from '../taxation/calculation'
-import { paise } from '@/utils/format'
+import { paise, today } from '@/utils/format'
 export type Sale = { sale: Row; payments: Row[] }
 export const documents = [
   'GST invoice',
@@ -17,6 +17,9 @@ export const documents = [
 ]
 export const postsStock = (r: Row | Pick<Cart, 'kind'>) =>
   ['GST invoice', 'Normal invoice', 'Sales receipt', 'Refund'].includes(r.kind)
+export const expiredForSale = (product: Row | undefined, day: string) =>
+  !!product?.expiry && product.expiry < day
+
 export function buildSale(
   d: Data,
   c: Cart,
@@ -30,6 +33,13 @@ export function buildSale(
   const t = calculate(d, c)
   if (!sellingSite(d, location) || !c.items.length || t.invalidCoupon)
     throw Error('Check location, items and coupon.')
+  if (postsStock(c)) {
+    const day = today()
+    for (const item of c.items) {
+      const sku = d.products.find((p) => p.id === item.product)
+      if (expiredForSale(sku, day)) throw Error(`${sku?.name} has expired. Remove it from the cart.`)
+    }
+  }
   const sign = c.kind === 'Credit note' ? -1 : 1
   const sale = record(
     {

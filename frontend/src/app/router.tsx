@@ -6,6 +6,8 @@ import { useSession } from '@/stores/session'
 import { can, home, type Module } from '@/constants/access'
 import { navigation, paths } from './navigation'
 import { DashboardLayout, EmployeeLayout, POSLayout } from '@/layouts/DashboardLayout'
+const AccessSettings = lazy(() => import('@/features/settings/AccessSettings'))
+const Stockroom = lazy(() => import('@/features/inventory/Stockroom'))
 const Finance = lazy(() => import('@/features/accounting/Finance'))
 const MasterData = lazy(() => import('@/features/products/MasterData'))
 const Connected = lazy(() => import('@/features/auth/Connected'))
@@ -96,8 +98,12 @@ export default function Router() {
                       page === 'customers' ||
                       page === 'suppliers' ? (
                         <MasterData key={page} page={page} />
+                      ) : page === 'inventory' || page === 'purchases' ? (
+                        <Stockroom key={page} buying={page === 'purchases'} />
                       ) : page === 'billing' || page === 'accounting' ? (
                         <Finance key={page} billing={page === 'billing'} />
+                      ) : page === 'settings' ? (
+                        <AccessSettings />
                       ) : (
                         page === 'profile' && screens.profile
                       )}

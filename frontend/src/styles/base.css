@@ -271,3 +271,8 @@ select:focus {
     animation: none;
   }
 }
+
+/* Passive confirmations can overlap navigation while a save completes. */
+[data-sonner-toaster] [data-sonner-toast][data-type='success']:not(:has(button, a, input)) {
+  pointer-events: none;
+}

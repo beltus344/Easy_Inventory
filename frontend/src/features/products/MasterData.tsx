@@ -167,9 +167,13 @@ function Records({ name }: { name: DirectoryName }) {
         name={name}
         note={
           trade
-            ? 'Balances and transaction history are pending integration.'
+            ? name === 'Suppliers' && can('purchase_read')
+              ? 'Review supplier orders and deliveries in Purchases. Payables are disabled.'
+              : 'Account balances are pending integration.'
             : products
-              ? 'Stock availability and movements are pending integration.'
+              ? can('stock_read')
+                ? 'Choose a location in Inventory to review availability and movements.'
+                : 'Shared product catalog'
               : 'Shared catalog configuration'
         }
       >
