@@ -2,6 +2,14 @@
 
 **Proposal subject to accounting approval.** Separate [simulated rules](../../frontend/docs/FINANCIAL_RULES.md), [snapshot behavior](../../frontend/docs/INVOICE_SNAPSHOT_RULES.md) and future authoritative postings. No filing or legal correctness is asserted. Every row below uses [one command transaction](CONCURRENCY_CONTROL.md) with successful audit, result and feed changes included. Any missing required policy, evidence or journal leg fails the entire operation.
 
+## Phase 14.5 local receipt boundary
+
+The only completed sale document is an internal, unnumbered receipt. A zero taxable amount and zero tax accompany the non-taxable gross total. The command freezes product, customer, business and tender summaries. An approved return adds separate records. No series, credit note, profit, cost, receivable or journal is created.
+
+Example in paise for the approved local path. At 400 per kg, 1,500 g converts to 1.5 kg and costs 600. Cash tender of 1,000 returns 400 and increases the drawer by 600. At the same price 1 g costs 0.4 paise and is rejected. Splitting 600 into 200 retained cash and 400 manually recorded UPI adds only 200 to the drawer. Any physical return on the split remains unsettled.
+
+See [operational rules](../backend-handoff/TRANSACTION_RULES.md#connected-register). The posting scenarios below remain proposals.
+
 ## Phase 14.3 draft boundaries
 
 The [connected API](../../backend/README.md#accounting-and-billing) implements configuration and drafts. All authoritative calculations and downstream postings described below still require approval.

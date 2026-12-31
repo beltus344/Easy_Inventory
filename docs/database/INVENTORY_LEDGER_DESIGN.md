@@ -2,6 +2,10 @@
 
 Today [stock.ts](../../frontend/src/features/inventory/stock.ts) addresses product and location. The browser [valuation](../../frontend/docs/INVENTORY_VALUATION.md) uses a reference cost. The design keeps the shop and every warehouse distinct, including locations with no stock row. Product pickers return authorized active locations with explicit zero for missing buckets. Never silently substitute the first location.
 
+## Phase 14.5 connected sales
+
+Checkout locks the cashier shift and active SKUs in stable order. Only positive, unexpired sellable balances at the mapped site are eligible. The server takes lots by earliest expiry, then creation time and UUID. It checks serial identity and accumulates demand across repeated lines. Each issue and its later full return use the existing movement projection. The return reuses every original lot and serial at the original site. Quarantine is the default. Expired units cannot return to sellable stock. Physical selection has no costing effect.
+
 ## Phase 14.4 connected operations
 
 The [Django services](../../backend/apps/inventory/services.py) implement the quantity subset of this design. [Access and commands](../../backend/README.md#inventory-and-purchasing) describe the connected interface. The original proposal below remains relevant to future operations. These approved rules supersede its immediate transfer and costing assumptions.

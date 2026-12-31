@@ -2,6 +2,16 @@
 
 These are observed frontend conventions and proposed service boundaries. Values are mock INR. No provider, statutory or accounting assurance follows from a passing test.
 
+## Connected register
+
+Phase 14.5 uses the [local connected register](../../backend/README.md#local-connected-register). These rules apply independently of the demo conventions below.
+
+- Every command rechecks its owner, grants and branch/site/terminal mapping. Use matching UUIDs for `commandId` and `Idempotency-Key`. Preserve sale/cart and tender UUIDs on retry. Check `commands/{id}/` after an uncertain response. A different payload conflicts. Review and close actions require the resource version in `If-Match`.
+- Quotes are read-only and reserve nothing. Checkout locks and recomputes all line quantities, prices, stock splits and payments. Whole paise only. Missing MRP is allowed. A price above MRP, nonzero GST, missing explicit non-taxable flag, discounts, overrides, credit and unsupported tender methods are rejected. See [worked examples](../database/FINANCIAL_TRANSACTION_DESIGN.md#phase-145-local-receipt-boundary).
+- The database transaction contains the internal receipt, snapshot, stock ledger and balances, tender allocations, cash effects, command result and audit. A failure rolls back the effects. Conflicts can retain an unsuccessful command. External verification is never inferred from a reference.
+- A full original-site return requires independent approval. Cash-only sales refund the original retained amount from the requesting operator’s open drawer. Other sales allow physical return only and remain unsettled. Returns never rewrite a receipt.
+- Expected cash equals opening plus retained cash, deposits and signed approved adjustments less withdrawals and cash refunds. No outstanding collection source is eligible. Do not count card, UPI, tendered change or any other drawer. A pending variance freezes the register until reviewed.
+
 ## Money and inventory
 
 - Transport integer paise as decimal strings in workspace rows. Serialized line amounts are safe integers. Parse user input with at most two rupee decimals. Do all intermediate percentage arithmetic in integers and reject unsafe totals. [Precision helpers](../../frontend/src/features/taxation/precision.ts) convert rates into hundredths of a percent. The regression case ₹50 × 0.57% now rounds to ₹0.29.

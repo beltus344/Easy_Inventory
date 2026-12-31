@@ -69,3 +69,11 @@ Moving weighted average remains a candidate. The following decisions block autho
 |Precision|Approve rate precision, movement rounding, residual paise allocation and reconciliation to accounting control totals.|
 
 FEFO guides physical selection independently. Neither catalog reference prices nor supplier comparison amounts establish inventory value. Financial journals, statutory GST calculations, payments, credits and automatic write-offs remain disabled.
+
+## Phase 14.5 local operating decisions
+
+The approved [connected register](../../backend/README.md#local-connected-register) is limited to local evaluation. Eligibility requires an unregistered INR installation, explicit non-taxable status, no nonzero GST and a current whole-paise retail price within any MRP. No override, credit or discount path is enabled. Exact base quantities determine totals. Reject fractions of a paise. Receipt UUIDs are internal references.
+
+An assigned operator and terminal each have at most one open or pending shift. A separate Manager or higher reviews cash adjustments, count variances and full original-site returns. Cash-only refunds use the requesting drawer. Manual electronic payments remain unverified. Physical-only returns on electronic or mixed sales block closure pending a future settlement policy. Held carts do not reserve goods.
+
+Open decisions include resolving electronic returns, partial refunds and reversals, interrupted operator access, collection of receivables, GST components and rounding, override authority, discount allocation, statutory series, recognition, account mappings, inventory cost and journal treatment. Production operation, disconnected posting and payment gateways require separate approval.
