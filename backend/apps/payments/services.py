@@ -1,8 +1,9 @@
 from django.db.models import Sum
+from django.shortcuts import get_object_or_404
 
-from apps.commands.services import Conflict, lock_key
+from apps.commands.services import Conflict, check_version, lock_key
 
-from .models import Allocation, CashMovement, Payment, Refund
+from .models import Allocation, CashMovement, Payment, Refund, RefundObligation
 
 MAX_PAISE = 9007199254740991
 
@@ -69,3 +70,120 @@ def reimburse(request, events):
     refund = Refund.objects.create(original=original, request=request, amount=original.amount)
     cash(request.shift, request.decision_id, "refund", -original.amount, events, refund=refund)
     events.append(("pos.refunded", refund))
+    return refund
+
+
+def reserve_refunds(request, events):
+    payments = list(
+        request.sale.payments.select_for_update(of=("self",))
+        .select_related("allocation")
+        .order_by("pk")
+    )
+    if not payments or sum(p.amount for p in payments) != request.sale.document.total:
+        raise Conflict("allocation", "The payment total does not match the original receipt.")
+    for payment in payments:
+        if (
+            not hasattr(payment, "allocation")
+            or payment.allocation.document_id != request.sale.document_id
+            or payment.allocation.amount != payment.amount
+            or Refund.objects.filter(original=payment).exists()
+            or RefundObligation.objects.filter(original=payment).exclude(state="cancelled").exists()
+        ):
+            raise Conflict("allocation", "The original payment is unavailable or already reserved.")
+        entry = RefundObligation.objects.create(
+            request=request, original=payment, amount=payment.amount
+        )
+        events.append(("pos.refund.pending", entry))
+
+
+def decide_refunds(request, events):
+    entries = list(request.obligations.select_for_update().order_by("original_id"))
+    if (
+        len(entries) != request.sale.payments.count()
+        or not entries
+        or any(e.state != "pending" for e in entries)
+    ):
+        raise Conflict("allocation", "Missing or previously processed refund obligation.")
+    for entry in entries:
+        entry.state = "cancelled" if request.state == "declined" else "approved"
+        events.append(("pos.refund." + entry.state, entry))
+        if request.state == "refunded":
+            if len(entries) != 1 or entry.original.method != "Cash":
+                raise Conflict("allocation", "Only a full cash-only refund can leave this drawer.")
+            entry.settlement = reimburse(request, events)
+            entry.state = "settled"
+            events.append(("pos.refund.settled", entry))
+        entry.save()
+
+
+def electronic_only(request, entries):
+    if request.state != "unsettled" or len(entries) != 1 or not request.decision_id:
+        return False
+    entry = entries[0]
+    payment = entry.original
+    return (
+        entry.state == "approved"
+        and payment.method in ("Card", "UPI")
+        and payment.sale_id == request.sale_id
+        and payment.status == "unverified"
+        and hasattr(payment, "allocation")
+        and payment.allocation.document_id == request.sale.document_id
+        and entry.amount
+        == payment.amount
+        == payment.allocation.amount
+        == request.sale.document.total
+    )
+
+
+def accept_handover(shift, key, pk, version):
+    request = get_object_or_404(
+        shift.salereturn_set.select_for_update(of=("self",)).select_related("sale__document"), pk=pk
+    )
+    check_version(request, version)
+    entries = list(
+        request.obligations.select_for_update(of=("self",)).select_related("original__allocation")
+    )
+    if not electronic_only(request, entries) or entries[0].handover_id:
+        raise Conflict(
+            "handover_blocked",
+            "Only one outstanding full electronic payment can be handed over once.",
+        )
+    entry = entries[0]
+    entry.handover_id = key
+    entry.save()
+    shift.version += 1
+    shift.save()
+    return request, [("pos.refund.handover", entry)]
+
+
+def require_refund_clearance(shift):
+    if shift.salereturn_set.filter(state="pending").exists():
+        raise Conflict(
+            "unresolved", "A different reviewer must decide all pending returns before closing."
+        )
+    for request in (
+        shift.salereturn_set.filter(state="unsettled")
+        .select_related("sale__document")
+        .prefetch_related("obligations__original__allocation", "obligations__handover")
+    ):
+        entries = list(request.obligations.all())
+        if not electronic_only(request, entries):
+            raise Conflict(
+                "unresolved",
+                "A split payment or unclear refund allocation blocks closing. Review Sales → Outstanding.",
+            )
+        if not entries[0].handover_id:
+            raise Conflict(
+                "unresolved",
+                "An independent reviewer must accept the electronic refund handover in Sales → Outstanding.",
+            )
+        acceptance = entries[0].handover
+        if (
+            acceptance.actor_id == shift.operator_id
+            or acceptance.operation != "pos.return.handover"
+            or acceptance.state != "saved"
+            or acceptance.result.get("resourceId") != str(request.pk)
+        ):
+            raise Conflict(
+                "unresolved", "Refund handover evidence is incomplete. Keep the shift open."
+            )

@@ -118,3 +118,38 @@ class Adjustment(Entity):
 
     def __str__(self):
         return str(self.pk)
+
+
+class CheckoutAttempt(Entity):
+    """The checkout command UUID fences a delayed submit after recovery."""
+
+    shift = models.ForeignKey(Shift, on_delete=models.PROTECT, related_name="attempts")
+    cart_id = models.UUIDField()
+    prepared = models.OneToOneField(
+        "commands.Command", null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    resolution = models.OneToOneField(
+        "commands.Command", null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    outcome = models.CharField(max_length=10, blank=True)
+    version = models.PositiveBigIntegerField(default=1)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["shift"],
+                condition=Q(resolution=None, prepared__isnull=False),
+                name="one_prepared_checkout",
+            ),
+            models.CheckConstraint(
+                condition=Q(outcome="", resolution=None, version=1)
+                | Q(
+                    outcome__in=["saved", "conflict", "absent"], resolution__isnull=False, version=2
+                ),
+                name="checkout_resolution",
+            ),
+        ]
+
+    def __str__(self):
+        return str(self.pk)

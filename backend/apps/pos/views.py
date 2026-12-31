@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.db.models import OuterRef, Q, Subquery, Sum
+from django.db.models import BigIntegerField, OuterRef, Prefetch, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -13,12 +13,13 @@ from apps.business.models import Registration, TerminalSite
 from apps.commands.serializers import Outcome
 from apps.commands.services import Conflict, authorize, execute, expected_version
 from apps.payments.models import Payment, Refund
+from apps.payments.services import accept_handover
 from apps.sales import services as sales
 from apps.sales.models import ReturnItem, Sale, SaleReturn
 
 from . import serializers as dto
 from . import services
-from .models import Adjustment, Cart, Shift
+from .models import Adjustment, Cart, CheckoutAttempt, Shift
 
 
 def shifts(user, *, own=False):
@@ -187,6 +188,29 @@ class RegisterSale(Register):
             dict(total=str(total), gross=[str(line.gross) for line, _ in lines], tax="0")
         )
 
+    @extend_schema(request=dto.Prepare, responses={201: Outcome})
+    @action(detail=False, methods=["post"])
+    def prepare(self, request):
+        return run(
+            request,
+            dto.Prepare,
+            "prepare",
+            "pos_checkout",
+            lambda shift, key, d, v: services.prepare_checkout(shift, key, d),
+            created=True,
+        )
+
+    @extend_schema(request=dto.Resolution, responses=Outcome)
+    @action(detail=False, methods=["post"])
+    def resolve(self, request):
+        return run(
+            request,
+            dto.Resolution,
+            "resolve",
+            "pos_checkout",
+            lambda shift, key, d, v: services.resolve_checkout(shift, key, d),
+        )
+
     @extend_schema(request=dto.Checkout, responses={201: Outcome})
     @action(detail=False, methods=["post"])
     def checkout(self, request):
@@ -209,6 +233,13 @@ class Shifts(Register):
         qs = (
             shifts(request.user, own=request.query_params.get("own") == "true")
             .select_related("terminal", "operator", "site")
+            .prefetch_related(
+                Prefetch(
+                    "attempts",
+                    queryset=CheckoutAttempt.objects.filter(resolution=None),
+                    to_attr="unconfirmed",
+                )
+            )
             .annotate(cash_total=Coalesce("expected", Sum("movements__delta")))
             .order_by("-created_at", "pk")
         )
@@ -354,9 +385,17 @@ class Payments(mixins.ListModelMixin, Register):
 
     def get_queryset(self):
         return self.filtered(
-            Payment.objects.filter(sale__shift__in=shifts(self.request.user)).select_related(
-                "allocation"
-            ),
+            Payment.objects.filter(sale__shift__in=shifts(self.request.user))
+            .select_related("allocation")
+            .annotate(
+                reserved=Sum(
+                    "refundobligation__amount",
+                    filter=Q(refundobligation__state__in=["pending", "approved"]),
+                    default=0,
+                ),
+                refunded=Coalesce("refund__amount", 0, output_field=BigIntegerField()),
+            )
+            .order_by("-created_at", "pk"),
             sale="sale",
         )
 
@@ -424,13 +463,32 @@ class Adjustments(Reviews):
 
 class Returns(Reviews):
     serializer_class = dto.SaleReturnDetail
-    rows = SaleReturn.objects.select_related("sale__document").annotate(
-        goods_condition=Subquery(
-            ReturnItem.objects.filter(request=OuterRef("pk")).values("condition")[:1]
+    rows = (
+        SaleReturn.objects.select_related("sale__document", "decision")
+        .prefetch_related(
+            "lines__original", "obligations__original__allocation", "obligations__handover__actor"
+        )
+        .annotate(
+            goods_condition=Subquery(
+                ReturnItem.objects.filter(request=OuterRef("pk")).values("condition")[:1]
+            )
         )
     )
     subject = "return"
     review_grant = "return_review"
+
+    @extend_schema(request=dto.Decision, responses=Outcome)
+    @action(detail=True, methods=["post"])
+    def handover(self, request, pk):
+        return run(
+            request,
+            dto.Decision,
+            "return.handover",
+            "return_review",
+            lambda shift, key, d, v: accept_handover(shift, key, pk, v),
+            pk=pk,
+            review=True,
+        )
 
     @extend_schema(request=dto.PhysicalReturn, responses={201: Outcome})
     def create(self, request):

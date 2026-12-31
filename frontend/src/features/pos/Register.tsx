@@ -13,6 +13,8 @@ import { message } from '@/api/interceptors'
 import { list } from '@/api/masters'
 import {
   context,
+  activeDrawer,
+  checkCheckout,
   held,
   money,
   offer,
@@ -36,10 +38,11 @@ const quoteSchema = z.object({ total: z.string(), gross: z.array(z.string()), ta
 
 export default function Register() {
   const tills = usePage('pos/terminals', terminal, { page_size: 100 })
-  const shifts = usePage('shifts', shift, { own: true, state: 'active' })
+  const shifts = usePage('shifts', shift, activeDrawer)
   const [id, select] = useState('')
   const [receipt, view] = useState('')
-  const action = useRegisterCommand()
+  const command = useRegisterCommand()
+  const action = { ...command, busy: command.busy || shifts.isFetching || !!shifts.error }
   const current = shifts.data?.results[0]
   const options = tills.data?.results ?? []
   const choice = options.find((t) => t.id === id) ?? options[0]
@@ -77,7 +80,25 @@ export default function Register() {
       {!shifts.data || !tills.data ? (
         !error && <p>Loading register…</p>
       ) : current ? (
-        <Counter key={current.id} current={current} action={action} view={view} />
+        current.checkouts.length ? (
+          <Recovery
+            key={current.checkouts[0].checkoutId}
+            current={current}
+            action={action}
+            view={view}
+          />
+        ) : (
+          <Counter
+            key={current.id}
+            current={current}
+            action={action}
+            view={view}
+            refresh={async () => {
+              const latest = await shifts.refetch()
+              return !latest.isError && latest.data?.results[0]?.id === current.id
+            }}
+          />
+        )
       ) : !choice ? (
         <p>No enabled terminal assigned. Contact your administrator.</p>
       ) : choice.registered ? (
@@ -109,7 +130,7 @@ export default function Register() {
   )
 }
 
-function Counter({
+function Recovery({
   current,
   action,
   view,
@@ -117,6 +138,83 @@ function Counter({
   current: Shift
   action: Action
   view: (id: string) => void
+}) {
+  const attempt = current.checkouts[0]
+  const status = useQuery({
+    queryKey: ['register', current.operator, 'checkout', current.id, attempt.checkoutId],
+    queryFn: () => checkCheckout(attempt),
+    retry: false,
+    staleTime: 0,
+  })
+  const outcome = status.data?.state
+  async function resolve() {
+    const result = await action.run('pos/resolve', {
+      context: context(current),
+      shift: current.id,
+      ...attempt,
+      outcome,
+    })
+    if (result?.resourceId === attempt.checkoutId) {
+      if (outcome === 'saved') view(attempt.cartId)
+      else toast.success('No sale recorded. Review the cart and any manual payment before trying again.')
+    }
+  }
+  return (
+    <section className="panel stack">
+      <h2>Review previous checkout</h2>
+      <p>
+        Cart {attempt.cartId} · Command {attempt.checkoutId}
+      </p>
+      <p>
+        Do not take another payment. Checkout and shift closing are paused until this result is
+        confirmed.
+      </p>
+      {status.isFetching ? (
+        <p role="status">Checking the server…</p>
+      ) : status.error ? (
+        <p role="alert">Unable to confirm this checkout. {message(status.error)}</p>
+      ) : outcome === 'saved' ? (
+        <p>Sale recorded. Confirm to open the original receipt.</p>
+      ) : outcome === 'conflict' ? (
+        <p role="alert">Sale declined. {status.data?.detail}</p>
+      ) : (
+        <p>
+          No command found yet. Cancel this attempt to prevent delayed delivery. A completed sale cannot
+          be cancelled here.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          disabled={action.busy || status.isFetching}
+          onClick={() => void status.refetch()}
+        >
+          Check again
+        </Button>
+        {outcome && !status.error && (
+          <Button disabled={action.busy || status.isFetching} onClick={() => void resolve()}>
+            {outcome === 'saved'
+              ? 'Confirm and open receipt'
+              : outcome === 'conflict'
+                ? 'Acknowledge conflict'
+                : 'Cancel unreceived checkout'}
+          </Button>
+        )}
+      </div>
+    </section>
+  )
+}
+
+function Counter({
+  refresh,
+  current,
+  action,
+  view,
+}: {
+  current: Shift
+  action: Action
+  view: (id: string) => void
+  refresh: () => Promise<boolean>
 }) {
   const user = useUser()
   const [cart, setCart] = useState(fresh)
@@ -309,7 +407,9 @@ function Counter({
           <Button
             variant="outline"
             disabled={busy || !!cart.lines.length || !!cart.cartVersion}
-            onClick={() => show('close')}
+            onClick={async () => {
+              if (await refresh()) show('close')
+            }}
           >
             Close shift
           </Button>

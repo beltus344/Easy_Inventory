@@ -103,3 +103,36 @@ class CashMovement(Entity):
 
     def __str__(self):
         return f"{self.kind} {self.pk}"
+
+
+class RefundObligation(Entity):
+    """One reserved amount per original tender. Only an actual refund settles it."""
+
+    request = models.ForeignKey(
+        "sales.SaleReturn", related_name="obligations", on_delete=models.PROTECT
+    )
+    original = models.ForeignKey(Payment, on_delete=models.PROTECT)
+    amount = models.PositiveBigIntegerField()
+    state = models.CharField(max_length=12, default="pending")
+    settlement = models.OneToOneField(Refund, null=True, on_delete=models.PROTECT)
+    handover = models.OneToOneField("commands.Command", null=True, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["request", "original"], name="one_return_tender"),
+            models.UniqueConstraint(
+                fields=["original"], condition=~Q(state="cancelled"), name="one_full_obligation"
+            ),
+            models.CheckConstraint(
+                condition=Q(amount__gt=0)
+                & (
+                    Q(state__in=["pending", "cancelled"], settlement=None, handover=None)
+                    | Q(state="approved", settlement=None)
+                    | Q(state="settled", settlement__isnull=False, handover=None)
+                ),
+                name="refund_evidence",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.original_id} {self.state}"

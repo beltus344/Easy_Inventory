@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
+import { isAxiosError } from 'axios'
 import { toast } from 'sonner'
 import { useUser } from '@/stores/session'
 import { foundation } from './client'
@@ -14,7 +15,10 @@ const id = z.uuid(),
   version = z.int().positive()
 export const till = z.object({ branch: id, site: id, terminal: id })
 export const terminal = till.extend({ id, name: text, location: text, registered: z.boolean() })
+const attempt = z.object({ checkoutId: id, cartId: id })
+export type Attempt = z.infer<typeof attempt>
 export const shift = till.extend({
+  checkouts: z.array(attempt),
   id,
   version,
   state: text,
@@ -30,6 +34,7 @@ export const shift = till.extend({
   notes: text,
 })
 export type Shift = z.infer<typeof shift>
+export const activeDrawer = { own: true, state: 'active' } as const
 export const offer = z.object({
   id,
   name: text,
@@ -79,18 +84,55 @@ const request = till.extend({
   state: text,
 })
 export const adjustment = request.extend({ delta: text })
-export const returned = request.extend({ total: amount, sale: id, condition: text, settlement: text })
+export const returned = request.extend({
+  total: amount,
+  sale: id,
+  condition: text,
+  settlement: text,
+  originalShift: id,
+  items: z.array(z.object({ line: id, sku: text, quantity: text, condition: text })),
+  reviewedBy: id.nullable(),
+  reviewedAt: text.nullable(),
+  transferable: z.boolean(),
+  obligations: z.array(
+    z.object({
+      id,
+      original: id,
+      method: text,
+      state: z.enum(['pending', 'approved', 'settled', 'cancelled']),
+      amount,
+      paymentStatus: z.enum(['retained', 'unverified']),
+      settlementStatus: z.enum([
+        'awaiting_approval',
+        'cancelled',
+        'cash_settled',
+        'mixed_blocked',
+        'awaiting_external_settlement',
+      ]),
+      acceptedName: text.nullable(),
+      acceptedBy: id.nullable(),
+      acceptedAt: text.nullable(),
+      settlement: id.nullable(),
+    }),
+  ),
+})
 export const payment = z.object({
   id,
   sale: id,
   amount,
   allocated: amount,
+  reserved: amount,
+  refunded: amount,
+  remaining: amount,
   method: text,
   status: text,
   reference: text,
 })
 export const refund = z.object({ id, sale: id, amount, request: id })
 export const receipt = z.object({
+  returnLimits: z.array(
+    z.object({ line: id, sku: text, sold: text, pending: text, returned: text, remaining: text }),
+  ),
   snapshot: z.object({
     sale: id,
     finalizedAt: text,
@@ -146,7 +188,45 @@ export function usePage<T>(path: string, schema: z.ZodType<T>, params: Params = 
     staleTime: 0,
   })
 }
+const checkoutStatus = z.object({
+  id,
+  operation: z.literal('pos.checkout'),
+  state: z.enum(['saved', 'conflict']),
+  result: z.object({
+    commandId: id,
+    resourceId: id.optional(),
+    status: text.optional(),
+    detail: text.optional(),
+  }),
+})
+
+export function readCheckout(data: unknown, expected: Attempt) {
+  const { id, state, result } = checkoutStatus.parse(data)
+  if (
+    id !== expected.checkoutId ||
+    result.commandId !== id ||
+    (state === 'saved'
+      ? result.status !== 'saved' || result.resourceId !== expected.cartId
+      : !result.detail || result.resourceId !== undefined)
+  )
+    throw Error(
+      'Checkout details do not match this cart. Keep the shift open and review the transaction.',
+    )
+  return { state, detail: result.detail }
+}
+
+export async function checkCheckout(item: Attempt) {
+  try {
+    return readCheckout((await foundation.get('commands/' + item.checkoutId + '/')).data, item)
+  } catch (e) {
+    if (isAxiosError(e) && e.response?.status === 404)
+      return { state: 'absent' as const, detail: undefined }
+    throw e
+  }
+}
+
 export function useRegisterCommand() {
+  const user = useUser()
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
@@ -155,11 +235,48 @@ export function useRegisterCommand() {
     if (lock.current) return
     lock.current = true
     setBusy(true)
+    let unresolved: Attempt | undefined
     try {
-      return await command(path, body, version?.toString())
+      if (path !== 'pos/checkout') return await command(path, body, version?.toString())
+      const payload = { ...body, payloadVersion: 1 }
+      const { resourceId: checkoutId } = await command('pos/prepare', payload)
+      unresolved = attempt.parse({ checkoutId, cartId: body.cartId })
+      const result = await command(path, payload, undefined, 'post', checkoutId)
+      if (result.resourceId !== body.cartId)
+        throw Error('Unexpected receipt. Review the checkout before continuing.')
+      try {
+        const ack = await command('pos/resolve', {
+          context: body.context,
+          shift: body.shift,
+          checkoutId,
+          cartId: body.cartId,
+          outcome: 'saved',
+        })
+        if (ack.resourceId !== checkoutId) throw Error('Unexpected acknowledgment.')
+        unresolved = undefined
+      } catch {
+        toast.warning('Sale recorded. Check the register for a pending acknowledgment.')
+      }
+      return result
     } catch (e) {
       toast.error(message(e))
     } finally {
+      // Keep the confirmed preparation visible if the shift refresh also loses its connection.
+      const pending = unresolved
+      if (pending) {
+        client.setQueryData<Awaited<ReturnType<typeof pageOf<Shift>>>>(
+          ['register', user.id, 'shifts', activeDrawer],
+          (page) =>
+            page && {
+              ...page,
+              results: page.results.map((row) =>
+                row.id === body.shift && row.checkouts.length === 0
+                  ? { ...row, checkouts: [pending] }
+                  : row,
+              ),
+            },
+        )
+      }
       await client.invalidateQueries({
         predicate: (q) =>
           ['register', 'stock', 'records', 'choices', 'quote'].includes(String(q.queryKey[0])),

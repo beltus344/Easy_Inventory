@@ -3,7 +3,7 @@ from collections import defaultdict
 from decimal import localcontext
 
 from django.core.serializers.json import DjangoJSONEncoder
-from django.db.models import Prefetch, Sum
+from django.db.models import Prefetch, Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -22,9 +22,9 @@ from apps.inventory.services import (
     lock_articles,
     require_state,
 )
-from apps.payments.services import MAX_PAISE, reimburse, settle
+from apps.payments.services import MAX_PAISE, decide_refunds, reserve_refunds, settle
 from apps.pos.models import Cart
-from apps.pos.services import advance
+from apps.pos.services import advance, check_attempt
 from apps.products.models import UnitConversion
 from apps.products.services import articles
 
@@ -258,6 +258,7 @@ def change_cart(shift, pk, version, resume):
 
 
 def checkout(shift, key, data):
+    check_attempt(shift, key, data)
     total, lines, customer = calculate(shift, data, lock=True)
     cart = save_cart(shift, data, "converted")
     today = timezone.localdate()
@@ -325,14 +326,25 @@ def request_return(shift, key, data, scope):
     )
     if original.returns.exclude(state="declined").exists():
         raise Conflict("already_returned", "This sale already has a return.")
+    amounts = reserve_lines(original, data)
     lines = list(original.document.lines.all())
     lock_articles([line.sku_id for line in lines])
     request = SaleReturn.objects.create(sale=original, shift=shift, submitted_id=key)
     ReturnItem.objects.bulk_create(
-        [ReturnItem(request=request, original=line, condition=data["condition"]) for line in lines]
+        [
+            ReturnItem(
+                request=request,
+                original=line,
+                quantity=amounts[line.pk],
+                condition=data["condition"],
+            )
+            for line in lines
+        ]
     )
+    events = [("pos.return.request", request)]
+    reserve_refunds(request, events)
     advance(shift)
-    return request, [("pos.return.request", request)]
+    return request, events
 
 
 def review_return(shift, actor, key, pk, version, approve):
@@ -373,7 +385,51 @@ def review_return(shift, actor, key, pk, version, approve):
     else:
         request.state = "declined"
     advance(request)
-    if request.state == "refunded":
-        reimburse(request, events)
+    decide_refunds(request, events)
     advance(shift)
     return request, events
+
+
+def return_limits(sale):
+    used = {
+        row["original_id"]: (row["pending"], row["returned"])
+        for row in ReturnItem.objects.filter(request__sale=sale)
+        .values("original_id")
+        .annotate(
+            pending=Sum("quantity", filter=Q(request__state="pending"), default=0),
+            returned=Sum(
+                "quantity", filter=Q(request__state__in=["refunded", "unsettled"]), default=0
+            ),
+        )
+    }
+    for line in sale.document.lines.order_by("line_no"):
+        pending, returned = used.get(line.pk, (0, 0))
+        yield dict(
+            line=line.pk,
+            sku=line.facts["sku"],
+            sold=line.quantity,
+            pending=pending,
+            returned=returned,
+            remaining=line.quantity - pending - returned,
+            allocations=line.facts["splits"],
+        )
+
+
+def reserve_lines(original, data):
+    limits = list(return_limits(original))
+    requested = data.get("items")
+    amounts = (
+        {item["line"]: item["quantity"] for item in requested}
+        if requested
+        else {row["line"]: row["sold"] for row in limits}
+    )
+    if requested and (
+        len(amounts) != len(requested) or amounts.keys() - {row["line"] for row in limits}
+    ):
+        raise Conflict("return_lines", "Use each original receipt line once.")
+    for row in limits:
+        if amounts.get(row["line"], 0) > row["remaining"]:
+            raise Conflict("return_limit", "Return exceeds the remaining original quantity.")
+    if any(amounts.get(row["line"]) != row["sold"] for row in limits):
+        raise Conflict("partial_blocked", "Only full original-sale returns are approved.")
+    return amounts

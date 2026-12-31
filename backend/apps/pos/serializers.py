@@ -1,13 +1,16 @@
 import re
 from decimal import Decimal
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers as s
 
 from apps.commands.serializers import CommandInput, Scope, StrictInput
 from apps.inventory.serializers import StockQuantity
-from apps.payments.models import CashMovement, Payment, Refund
+from apps.payments.models import CashMovement, Payment, Refund, RefundObligation
+from apps.payments.services import electronic_only
 from apps.products.serializers import Paise
-from apps.sales.models import Sale, SaleReturn
+from apps.sales.models import ReturnItem, Sale, SaleReturn
+from apps.sales.services import return_limits
 
 from .models import Adjustment, Cart, Shift
 
@@ -48,7 +51,13 @@ class Decision(Reason, OnShift):
     pass
 
 
+class ReturnQuantity(StrictInput):
+    line = s.UUIDField()
+    quantity = StockQuantity()
+
+
 class PhysicalReturn(Decision):
+    items = ReturnQuantity(many=True, required=False, min_length=1, max_length=100)
     sale = s.UUIDField()
     condition = s.ChoiceField(choices=["quarantined", "damaged", "sellable"], default="quarantined")
 
@@ -102,12 +111,28 @@ class Tender(StrictInput):
 
 
 class Checkout(Hold):
+    payloadVersion = s.ChoiceField(choices=[1], required=False)
     tenders = Tender(many=True, min_length=1, max_length=3)
 
     def validate_tenders(self, value):
         if any(len({t[k] for t in value}) != len(value) for k in ("id", "method")):
             raise s.ValidationError("Use each payment identifier and method once.")
         return value
+
+
+class Prepare(Checkout):
+    payloadVersion = s.ChoiceField(choices=[1])
+
+
+class Resolution(OnShift):
+    outcome = s.ChoiceField(choices=["saved", "conflict", "absent"])
+    checkoutId = s.UUIDField()
+    cartId = s.UUIDField()
+
+
+class PendingCheckout(s.Serializer):
+    checkoutId = s.UUIDField(source="pk")
+    cartId = s.UUIDField(source="cart_id")
 
 
 class TerminalOption(Till):
@@ -140,6 +165,14 @@ class Quoted(s.Serializer):
 
 
 class ShiftDetail(s.ModelSerializer):
+    checkouts = s.SerializerMethodField()
+
+    @extend_schema_field(PendingCheckout(many=True))
+    def get_checkouts(self, obj):
+        if obj.operator_id != self.context["request"].user.pk:
+            return []
+        return PendingCheckout(obj.unconfirmed, many=True).data
+
     opening = s.CharField()
     counted = s.CharField(allow_null=True)
     expected = s.CharField(source="cash_total")
@@ -164,6 +197,7 @@ class ShiftDetail(s.ModelSerializer):
             "cashier",
             "location",
             "state",
+            "checkouts",
             "opening",
             "expected",
             "counted",
@@ -217,14 +251,99 @@ class AdjustmentDetail(Review):
         fields = (*REVIEW_FIELDS, "delta")
 
 
+class ReturnedLine(s.ModelSerializer):
+    line = s.UUIDField(source="original_id")
+    sku = s.CharField(source="original.facts.sku")
+    quantity = s.CharField()
+
+    class Meta:
+        model = ReturnItem
+        fields = ("line", "sku", "quantity", "condition")
+
+
+class Obligation(s.ModelSerializer):
+    amount = s.CharField()
+    method = s.CharField(source="original.method")
+    paymentStatus = s.CharField(source="original.status")
+    settlementStatus = s.SerializerMethodField()
+    acceptedName = s.CharField(source="handover.actor.display_name", allow_null=True)
+    acceptedBy = s.UUIDField(source="handover.actor_id", allow_null=True)
+    acceptedAt = s.DateTimeField(source="handover.completed_at", allow_null=True)
+
+    @extend_schema_field(
+        s.ChoiceField(
+            choices=[
+                "awaiting_approval",
+                "cancelled",
+                "cash_settled",
+                "mixed_blocked",
+                "awaiting_external_settlement",
+            ]
+        )
+    )
+    def get_settlementStatus(self, obj):
+        if obj.state == "approved":
+            return (
+                "awaiting_external_settlement"
+                if obj.original.method in ("Card", "UPI")
+                and obj.amount == obj.request.sale.document.total
+                else "mixed_blocked"
+            )
+        return {
+            "pending": "awaiting_approval",
+            "settled": "cash_settled",
+            "cancelled": "cancelled",
+        }[obj.state]
+
+    class Meta:
+        model = RefundObligation
+        fields = (
+            "id",
+            "original",
+            "amount",
+            "method",
+            "state",
+            "settlement",
+            "handover",
+            "paymentStatus",
+            "settlementStatus",
+            "acceptedName",
+            "acceptedBy",
+            "acceptedAt",
+        )
+
+
 class SaleReturnDetail(Review):
+    items = ReturnedLine(source="lines", many=True)
+    obligations = Obligation(many=True)
+    originalShift = s.UUIDField(source="sale.shift_id")
+    reviewedBy = s.UUIDField(source="decision.actor_id", allow_null=True)
+    reviewedAt = s.DateTimeField(source="decision.completed_at", allow_null=True)
+    transferable = s.SerializerMethodField()
+
+    def get_transferable(self, obj) -> bool:
+        entries = list(obj.obligations.all())
+        return electronic_only(obj, entries) and not entries[0].handover_id
+
     total = s.CharField(source="sale.document.total")
     settlement = s.CharField(source="sale.status")
     condition = s.CharField(source="goods_condition")
 
     class Meta:
         model = SaleReturn
-        fields = (*REVIEW_FIELDS, "sale", "condition", "settlement", "total")
+        fields = (
+            *REVIEW_FIELDS,
+            "sale",
+            "condition",
+            "settlement",
+            "total",
+            "originalShift",
+            "reviewedBy",
+            "reviewedAt",
+            "items",
+            "obligations",
+            "transferable",
+        )
 
 
 class HeldLine(BasketLine):
@@ -327,17 +446,40 @@ class ReceiptBody(s.Serializer):
     total = s.CharField()
 
 
+class ReturnLimit(s.Serializer):
+    line = s.UUIDField()
+    sku = s.CharField()
+    sold = s.CharField()
+    pending = s.CharField()
+    returned = s.CharField()
+    remaining = s.CharField()
+    allocations = ReceiptSplit(many=True)
+
+
 class Receipt(SaleDetail):
+    returnLimits = s.SerializerMethodField()
+
+    @extend_schema_field(ReturnLimit(many=True))
+    def get_returnLimits(self, obj):
+        return ReturnLimit(list(return_limits(obj)), many=True).data
+
     snapshot = ReceiptBody(source="document.snapshot.body")
 
     class Meta(SaleDetail.Meta):
-        fields = (*SaleDetail.Meta.fields, "snapshot")
+        fields = (*SaleDetail.Meta.fields, "snapshot", "returnLimits")
 
 
 class PaymentDetail(s.ModelSerializer):
     amount = s.CharField()
     tendered = s.CharField()
     allocated = s.CharField(source="allocation.amount")
+    reserved = s.CharField()
+    refunded = s.CharField()
+    remaining = s.SerializerMethodField()
+
+    def get_remaining(self, obj) -> str:
+        return str(obj.amount - obj.reserved - obj.refunded)
+
     document = s.UUIDField(source="allocation.document_id")
 
     class Meta:
@@ -351,6 +493,9 @@ class PaymentDetail(s.ModelSerializer):
             "status",
             "created_at",
             "allocated",
+            "reserved",
+            "refunded",
+            "remaining",
             "document",
             "reference",
         )

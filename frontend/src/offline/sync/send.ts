@@ -11,6 +11,7 @@ import { installationId, localItems } from '../ownership'
 import { claim, complete, failureStatus, matches } from './dispatch'
 
 export async function acknowledge(item: QueueItem) {
+  if (!mock) throw Error('Demo transactions cannot be sent to a connected register.')
   const { data } = await api.post<Acknowledgment>(
     syncPath,
     {
@@ -36,7 +37,7 @@ export async function flush(
   active = () => true,
   only?: string,
 ) {
-  if (!navigator.onLine) return
+  if ((!mock && send === acknowledge) || !navigator.onLine) return
   const items = await db.syncQueue.where('operator').equals(operator).sortBy('created')
   for (const row of localItems(items, installation)) {
     if (only && only !== row.id) continue

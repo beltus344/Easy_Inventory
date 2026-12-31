@@ -140,8 +140,12 @@ def test_catalog_migrations(upgrade):
             executor.migrate(baseline)
             assert len(connection.introspection.table_names()) == 61
             executor = MigrationExecutor(connection)
+        if upgrade:
+            executor.migrate([("payments", "0004_seal_register")])
+            assert len(connection.introspection.table_names()) == 73
+            executor = MigrationExecutor(connection)
         apps = executor.migrate(executor.loader.graph.leaf_nodes()).apps
-        assert len(connection.introspection.table_names()) == 73
+        assert len(connection.introspection.table_names()) == 75
         assert (
             apps.get_model("auth", "Group")
             .objects.get(name="Cashier")

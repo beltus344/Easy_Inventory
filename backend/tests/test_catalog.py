@@ -416,6 +416,7 @@ def test_entire_published_contract():
             Path(__file__).resolve().parents[2] / "docs/backend-handoff/API_SPECIFICATION.yaml"
         ).read_text()
     )
+    assert doc["info"]["version"] == schema["info"]["version"]
     published = {
         ("/api" + path, method)
         for path, ops in doc["paths"].items()
@@ -453,6 +454,18 @@ def test_entire_published_contract():
     }
     assert len(register) == 25 and not register & published
     published |= register
+    safeguards = {
+        ("/api" + path, method)
+        for path, ops in doc["paths"].items()
+        for method, op in ops.items()
+        if op.get("x-implementation") == "django-14.5b"
+    }
+    assert safeguards == {
+        ("/api/v2/" + suffix + "/", "post")
+        for suffix in ("pos/prepare", "pos/resolve", "returns/{id}/handover")
+    }
+    assert not safeguards & published
+    published |= safeguards
     validate_schema(doc)
     assert published == {(path, method) for path, ops in schema["paths"].items() for method in ops}
     for path, method in published:
@@ -465,6 +478,7 @@ def test_entire_published_contract():
             "django-14.4",
             "django-14.4b",
             "django-14.5",
+            "django-14.5b",
         }:
             assert {"$ref": "#/components/parameters/Csrf"} in stated["parameters"]
             if not path.endswith(("/import-preview/", "/pos/quote/")):

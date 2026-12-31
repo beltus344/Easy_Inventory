@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Easy Inventory API
-  version: 0.14.5
+  version: 0.14.5b
   description: >-
-    Django implements only operations marked x-implementation django-14.1, django-14.2, django-14.3, django-14.4, django-14.4b or django-14.5.
+    Django implements only operations marked x-implementation django-14.1, django-14.2, django-14.3, django-14.4, django-14.4b, django-14.5 or django-14.5b.
     The MSW status preserves development compatibility. Foundation, Master, Finance, Stock and Register schemas describe Django.
     Other operations remain simulations or proposals. Start with GET /v1/auth/csrf/ to set
     csrftoken, send X-CSRFToken on all unsafe requests and read the cookie again after login.
@@ -28,6 +28,9 @@ info:
     Checkout requires full settlement of explicitly non-taxable INR lines at current retail prices.
     UUID receipts have no statutory number. Manual electronic references remain unverified.
     Credit, outstanding collections, reversals, gateway refunds, tax issuance and journals remain blocked.
+    For connected checkout prepare payloadVersion 1, use the returned resourceId as checkout commandId,
+    then resolve only a matching outcome. Keep a missing result pending until the operator fences late delivery.
+    Returns allow full quantities only. Handover accepts an outstanding single electronic obligation without settlement.
 servers:
   - url: /api
 security:
@@ -7999,6 +8002,141 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Csrf'
         - $ref: '#/components/parameters/Idempotency'
+  /v2/pos/prepare/:
+    post:
+      operationId: v2_pos_prepare_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterPrepareRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: Created
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5b
+      x-status: implemented
+      summary: Bind a checkout UUID to this cart, shift and versioned input
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/pos/resolve/:
+    post:
+      operationId: v2_pos_resolve_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterResolutionRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5b
+      x-status: implemented
+      summary: Acknowledge a saved or conflicted checkout, or fence an absent submission
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/returns/{id}/handover/:
+    post:
+      operationId: v2_returns_handover_create
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDecisionRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5b
+      x-status: implemented
+      summary: Accept responsibility for an approved unpaid single electronic return
 components:
   securitySchemes:
     session:
@@ -8127,6 +8265,229 @@ components:
         minLength: 1
       description: Current resource entity tag
   schemas:
+    RegisterSettlementStatusEnum:
+      enum:
+        - awaiting_approval
+        - cancelled
+        - cash_settled
+        - mixed_blocked
+        - awaiting_external_settlement
+      type: string
+      description: '* `awaiting_approval` - awaiting_approval
+
+        * `cancelled` - cancelled
+
+        * `cash_settled` - cash_settled
+
+        * `mixed_blocked` - mixed_blocked
+
+        * `awaiting_external_settlement` - awaiting_external_settlement'
+    RegisterObligation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        original:
+          type: string
+          format: uuid
+        amount:
+          type: string
+        method:
+          type: string
+        state:
+          type: string
+          default: pending
+          maxLength: 12
+        settlement:
+          type: string
+          format: uuid
+          nullable: true
+        handover:
+          type: string
+          format: uuid
+          nullable: true
+        paymentStatus:
+          type: string
+        settlementStatus:
+          allOf:
+            - $ref: '#/components/schemas/RegisterSettlementStatusEnum'
+          readOnly: true
+        acceptedName:
+          type: string
+          nullable: true
+        acceptedBy:
+          type: string
+          format: uuid
+          nullable: true
+        acceptedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - acceptedAt
+        - acceptedBy
+        - acceptedName
+        - amount
+        - id
+        - method
+        - original
+        - paymentStatus
+        - settlementStatus
+    RegisterOutcomeEnum:
+      enum:
+        - saved
+        - conflict
+        - absent
+      type: string
+      description: '* `saved` - saved
+
+        * `conflict` - conflict
+
+        * `absent` - absent'
+    RegisterPayloadVersionEnum:
+      enum:
+        - 1
+      type: integer
+      description: '* `1` - 1'
+    RegisterPendingCheckout:
+      type: object
+      properties:
+        checkoutId:
+          type: string
+          format: uuid
+        cartId:
+          type: string
+          format: uuid
+      required:
+        - cartId
+        - checkoutId
+    RegisterPrepareRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        shift:
+          type: string
+          format: uuid
+        cartId:
+          type: string
+          format: uuid
+        cartVersion:
+          type: integer
+          minimum: 1
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterBasketLineRequest'
+        customer:
+          type: string
+          format: uuid
+          nullable: true
+        payloadVersion:
+          $ref: '#/components/schemas/RegisterPayloadVersionEnum'
+        tenders:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterTenderRequest'
+      required:
+        - cartId
+        - commandId
+        - context
+        - lines
+        - payloadVersion
+        - shift
+        - tenders
+    RegisterResolutionRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        shift:
+          type: string
+          format: uuid
+        outcome:
+          $ref: '#/components/schemas/RegisterOutcomeEnum'
+        checkoutId:
+          type: string
+          format: uuid
+        cartId:
+          type: string
+          format: uuid
+      required:
+        - cartId
+        - checkoutId
+        - commandId
+        - context
+        - outcome
+        - shift
+    RegisterReturnLimit:
+      type: object
+      properties:
+        line:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        sold:
+          type: string
+        pending:
+          type: string
+        returned:
+          type: string
+        remaining:
+          type: string
+        allocations:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterReceiptSplit'
+      required:
+        - allocations
+        - line
+        - pending
+        - remaining
+        - returned
+        - sku
+        - sold
+    RegisterReturnQuantityRequest:
+      type: object
+      properties:
+        line:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+      required:
+        - line
+        - quantity
+    RegisterReturnedLine:
+      type: object
+      properties:
+        line:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        quantity:
+          type: string
+        condition:
+          type: string
+          maxLength: 12
+      required:
+        - condition
+        - line
+        - quantity
+        - sku
     RegisterAdjustmentDetail:
       type: object
       properties:
@@ -8273,6 +8634,8 @@ components:
           type: string
           format: uuid
           nullable: true
+        payloadVersion:
+          $ref: '#/components/schemas/RegisterPayloadVersionEnum'
         tenders:
           type: array
           items:
@@ -8814,6 +9177,13 @@ components:
           readOnly: true
         allocated:
           type: string
+        reserved:
+          type: string
+        refunded:
+          type: string
+        remaining:
+          type: string
+          readOnly: true
         document:
           type: string
           format: uuid
@@ -8828,6 +9198,9 @@ components:
         - document
         - id
         - method
+        - refunded
+        - remaining
+        - reserved
         - sale
         - status
         - tendered
@@ -8846,6 +9219,10 @@ components:
         shift:
           type: string
           format: uuid
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterReturnQuantityRequest'
         sale:
           type: string
           format: uuid
@@ -8951,12 +9328,18 @@ components:
           nullable: true
         snapshot:
           $ref: '#/components/schemas/RegisterReceiptBody'
+        returnLimits:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterReturnLimit'
+          readOnly: true
       required:
         - cashier
         - created_at
         - document
         - id
         - name
+        - returnLimits
         - returned
         - shift
         - site
@@ -9283,21 +9666,49 @@ components:
           type: string
         total:
           type: string
+        originalShift:
+          type: string
+          format: uuid
+        reviewedBy:
+          type: string
+          format: uuid
+          nullable: true
+        reviewedAt:
+          type: string
+          format: date-time
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterReturnedLine'
+        obligations:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterObligation'
+        transferable:
+          type: boolean
+          readOnly: true
       required:
         - branch
         - cashier
         - condition
         - created_at
         - id
+        - items
         - name
+        - obligations
         - operator
+        - originalShift
         - reason
+        - reviewedAt
+        - reviewedBy
         - sale
         - settlement
         - shift
         - site
         - terminal
         - total
+        - transferable
     RegisterShiftDetail:
       type: object
       properties:
@@ -9331,6 +9742,11 @@ components:
         state:
           type: string
           maxLength: 10
+        checkouts:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterPendingCheckout'
+          readOnly: true
         opening:
           type: string
         expected:
@@ -9356,6 +9772,7 @@ components:
       required:
         - branch
         - cashier
+        - checkouts
         - counted
         - created_at
         - expected

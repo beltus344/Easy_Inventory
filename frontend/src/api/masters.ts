@@ -75,10 +75,11 @@ export function useCommand() {
     payload: Record<string, unknown>,
     version?: string,
     method: 'post' | 'patch' | 'put' = 'post',
+    checkoutId?: string,
   ) => {
     const fingerprint = JSON.stringify([method, path, version, payload])
-    const commandId = pending.current.get(fingerprint) ?? crypto.randomUUID()
-    pending.current.set(fingerprint, commandId)
+    const commandId = checkoutId ?? pending.current.get(fingerprint) ?? crypto.randomUUID()
+    if (!checkoutId) pending.current.set(fingerprint, commandId)
     try {
       const response = await foundation.request({
         method,
@@ -97,6 +98,8 @@ export function useCommand() {
         /^(pos|shifts|returns)\//.test(path)
       ) {
         const status = await foundation.get('commands/' + commandId + '/').catch(() => null)
+        if (checkoutId && status?.data?.operation !== 'pos.checkout')
+          throw Error('Checkout unconfirmed. Check the register before taking another payment.')
         if (status?.data?.id === commandId && status.data.state === 'saved') {
           const result = outcome.parse(status.data.result)
           if (result.commandId === commandId) {

@@ -30,11 +30,11 @@ export function Receipt({ id, close }: { id: string; close: () => void }) {
   const result = useQuery({
     queryKey: ['receipt', user.id, id],
     queryFn: async ({ signal }) =>
-      receipt.parse((await foundation.get('sales/' + id + '/', { signal })).data).snapshot,
+      receipt.parse((await foundation.get('sales/' + id + '/', { signal })).data),
     retry: false,
   })
   const [size, choose] = useState('')
-  const doc = result.data
+  const doc = result.data?.snapshot
   const paper = size || doc?.layout.thermal || '80mm'
   return (
     <Dialog title="Internal receipt" onClose={close} wide>
@@ -57,6 +57,16 @@ export function Receipt({ id, close }: { id: string; close: () => void }) {
             </label>
             <Button onClick={() => printDocument(paper)}>Print receipt</Button>
           </div>
+          <details className="no-print mb-4">
+            <summary>Return eligibility in base units</summary>
+            <p>Only full sales can be returned. Pending quantities are reserved for review.</p>
+            {result.data?.returnLimits.map((l) => (
+              <p key={l.line}>
+                {l.sku} · Sold {quantity(l.sold)} · Pending {quantity(l.pending)} · Returned{' '}
+                {quantity(l.returned)} · Remaining {quantity(l.remaining)}
+              </p>
+            ))}
+          </details>
           <article
             className={'invoice ' + (paper.endsWith('mm') ? 'receipt' : '')}
             style={{ width: paper === 'A4' ? '190mm' : paper === 'A5' ? '128mm' : paper }}
@@ -170,8 +180,16 @@ type Decision = {
   version?: number
   warning?: string
 }
+const settlementLabels = {
+  awaiting_approval: 'Awaiting independent approval',
+  cancelled: 'Cancelled after decline',
+  cash_settled: 'Paid from the return drawer',
+  mixed_blocked: 'Split settlement requires an approved allocation policy',
+  awaiting_external_settlement: 'Awaiting external settlement. No refund verification received.',
+}
+
 const unresolved =
-  'Physical return only. Settlement remains unresolved and blocks drawer closing. No electronic refund is available.'
+  'Goods only. Refunds remain outstanding. A reviewer can accept responsibility for a single UPI or card payment. Split payments block closing.'
 const cash = 'The full amount will leave the requesting cashier’s open drawer upon approval.'
 function Entry({
   title,
@@ -204,7 +222,12 @@ export default function Sales() {
   const current = mine.data?.results[0]
   const sales = usePage('sales', sale, { page }, tab === 'Sales')
   const payments = usePage('payments', payment, { page }, tab === 'Payments')
-  const returns = usePage('returns', returned, { page }, tab === 'Returns')
+  const returns = usePage(
+    'returns',
+    returned,
+    { page, ...(tab === 'Outstanding' ? { state: 'unsettled' } : {}) },
+    tab === 'Returns' || tab === 'Outstanding',
+  )
   const refunds = usePage('refunds', refund, { page }, tab === 'Refunds')
   const shifts = usePage('shifts', shift, { page }, tab === 'Shifts')
   const adjustments = usePage('shifts/adjustments', adjustment, { page }, tab === 'Adjustments')
@@ -212,6 +235,7 @@ export default function Sales() {
     Sales: sales,
     Payments: payments,
     Returns: returns,
+    Outstanding: returns,
     Refunds: refunds,
     Shifts: shifts,
     Adjustments: adjustments,
@@ -353,7 +377,7 @@ export default function Sales() {
                 {s.cashier} · {s.name} · {s.reason}
               </Entry>
             ))}
-          {tab === 'Returns' &&
+          {(tab === 'Returns' || tab === 'Outstanding') &&
             returns.data?.results.map((s) => (
               <Entry
                 key={s.id}
@@ -364,14 +388,72 @@ export default function Sales() {
                       Receipt
                     </Button>
                     {review(s, 'returns', s.settlement === 'paid' ? cash : unresolved)}
+                    {s.transferable &&
+                      s.operator !== user.id &&
+                      user.actions?.includes('pos_review') &&
+                      user.actions.includes('return_review') && (
+                        <Button
+                          onClick={() =>
+                            confirm({
+                              title: 'Accept refund responsibility',
+                              path: 'returns/' + s.id + '/handover',
+                              version: s.version,
+                              values: { context: context(s), shift: s.shift },
+                              warning:
+                                'You will be responsible for following up on this outstanding electronic refund. No money will move. The cashier can reconcile the drawer.',
+                            })
+                          }
+                        >
+                          Accept handover
+                        </Button>
+                      )}
                   </>
                 }
               >
                 <p>
                   {s.cashier} · {s.name} · {s.reason}
                 </p>
-                {s.sale}
-                {s.state === 'unsettled' && <p>{unresolved}</p>}
+                <p>
+                  Sale {s.sale} · Original shift {s.originalShift} · Return shift {s.shift}
+                </p>
+                <details>
+                  <summary>Returned items and approval</summary>
+                  {s.items.map((item) => (
+                    <p key={item.line}>
+                      {item.sku} · {quantity(item.quantity)} base units · {item.condition}
+                    </p>
+                  ))}
+                  {s.reviewedBy && s.reviewedAt ? (
+                    <p>
+                      Reviewed by {s.reviewedBy} on {new Date(s.reviewedAt).toLocaleString()}
+                    </p>
+                  ) : (
+                    <p>Awaiting a different authorized reviewer.</p>
+                  )}
+                </details>
+                {s.obligations.map((o) => (
+                  <p key={o.id}>
+                    {o.method} · {money(o.amount)} ·{' '}
+                    {o.state === 'approved' ? 'Refund outstanding' : 'Refund ' + o.state}
+                    {' · '}
+                    {settlementLabels[o.settlementStatus]}
+                    {o.acceptedBy && (
+                      <>
+                        {' '}
+                        · Responsibility accepted by {o.acceptedName || o.acceptedBy} on{' '}
+                        {o.acceptedAt && new Date(o.acceptedAt).toLocaleString()}
+                      </>
+                    )}
+                    <br />
+                    Original payment {o.original} ·{' '}
+                    {o.paymentStatus === 'unverified'
+                      ? 'Manually recorded, unverified'
+                      : 'Cash retained'}
+                  </p>
+                ))}
+                {s.state === 'unsettled' && !s.obligations.some((o) => o.acceptedBy) && (
+                  <p>{unresolved}</p>
+                )}
               </Entry>
             ))}
           {tab === 'Payments' &&
@@ -385,7 +467,13 @@ export default function Sales() {
                   </Button>
                 }
               >
-                Allocated {money(p.allocated)} · {p.reference} · {p.sale}
+                <p>
+                  Allocated {money(p.allocated)} · {p.reference} · {p.sale}
+                </p>
+                <p>
+                  Reserved for return {money(p.reserved)} · Refunded {money(p.refunded)} · Unreserved{' '}
+                  {money(p.remaining)}
+                </p>
               </Entry>
             ))}
           {tab === 'Refunds' &&

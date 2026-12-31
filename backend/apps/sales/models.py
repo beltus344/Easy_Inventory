@@ -55,10 +55,12 @@ class SaleReturn(Entity):
 class ReturnItem(Entity):
     request = models.ForeignKey(SaleReturn, on_delete=models.PROTECT, related_name="lines")
     original = models.ForeignKey("billing.DocumentLine", on_delete=models.PROTECT)
+    quantity = models.DecimalField(max_digits=20, decimal_places=6)
     condition = models.CharField(max_length=12)
 
     class Meta:
         constraints = [
+            models.CheckConstraint(condition=Q(quantity__gt=0), name="positive_return_quantity"),
             models.UniqueConstraint(fields=["request", "original"], name="original_receipt_item"),
             models.CheckConstraint(
                 condition=Q(condition__in=["sellable", "quarantined", "damaged"]),

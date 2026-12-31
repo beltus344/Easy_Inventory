@@ -12,6 +12,7 @@ from apps.access.policy import actions, branches, sites, warehouses
 from apps.accounts.models import User
 from apps.audit.models import AuditEvent
 from apps.business.models import Installation, Site, TerminalSite
+from apps.pos.models import CheckoutAttempt
 
 from .models import Command
 
@@ -86,6 +87,14 @@ def lock_key(key):
         cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", [key])
 
 
+def command_fingerprint(operation, target, version, context, values):
+    envelope = [1, operation, target, version, context, values]
+    canonical = json.dumps(
+        envelope, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str
+    )
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
 @transaction.atomic
 def execute(
     request,
@@ -115,11 +124,7 @@ def execute(
     if other_site and not sites(actor).filter(pk=other_site).exists():
         raise PermissionDenied()
     installation = Installation.objects.get(completed_at__isnull=False)
-    envelope = [1, operation, target, version, context, values]
-    canonical = json.dumps(
-        envelope, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str
-    )
-    fingerprint = hashlib.sha256(canonical.encode()).hexdigest()
+    fingerprint = command_fingerprint(operation, target, version, context, values)
     # The row may not exist yet. The next statement sees the committed winner at READ COMMITTED.
     lock_key("command:" + str(key))
     existing = Command.objects.filter(pk=key).first()
@@ -137,6 +142,12 @@ def execute(
                 status=409,
             )
         return Response(existing.result, status=existing.http_status)
+    # A prepared checkout reserves its future command ID. Even an unrelated
+    # conflict must not claim it and strand the cashier's shift.
+    if operation != "pos.checkout" and CheckoutAttempt.objects.filter(pk=key).exists():
+        raise ValidationError(
+            {"commandId": "This UUID is reserved for checkout. Use a separate command ID."}
+        )
     started = timezone.now()
     audit_id = uuid4()
     try:
