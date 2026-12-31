@@ -16,6 +16,16 @@ Phase 14.5B uses the [local connected register](../../backend/README.md#local-co
 - Payment history separates reserved, refunded and remaining paise. Return details distinguish the original payment status from refund settlement and expose independent review and handover evidence. See the [financial decision options](../database/FINANCIAL_TRANSACTION_DESIGN.md#partial-allocation-options-for-approval) before enabling any new allocation rule.
 - Expected cash equals opening plus retained cash, deposits and signed approved adjustments less withdrawals and cash refunds. No outstanding collection source is eligible. Do not count card, UPI, tendered change or any other drawer. A pending variance freezes the register until reviewed.
 
+## Offline posting
+
+The [cash pilot](../../backend/README.md#offline-cash-pilot) inherits connected price, registration, eligibility and whole-paise rules. Only base quantities from the named allocation, lot and serial can post. Cash retained equals tender less change. Include accepted sales when checking the cumulative ceiling. Keep uncertain cash visible separately because the server may already have posted it.
+
+Issuance locks the reviewer command, drawer, articles and balances. Free stock equals sellable unexpired quantity less unconsumed allocations on every unreleased grant. Restrict online sales, negative movements and transfers to this free quantity. Defer overlapping counts, resets and archival. Reserving stock does not change physical quantity, value or accounting.
+
+Submission locks the actor, command UUID, drawer, grant and affected stock. Recheck current access, identity, chronology, sequence, caps, stock and immutable catalog facts. Consume allowances and invoke the existing checkout in the same PostgreSQL transaction as submission, outcome and audit. Roll back business effects on conflict and preserve the command and original evidence. Invalid input or denied access can fail before command creation. The browser must retain its evidence either way.
+
+A physical exchange may already have occurred even when posting fails. Block the drawer until the operator seals the entire journal and an independent supervisor releases it. Reconciliation records evidence only. No automatic repricing, replacement transaction, refund, write-off or ledger correction is approved.
+
 ## Money and inventory
 
 - Transport integer paise as decimal strings in workspace rows. Serialized line amounts are safe integers. Parse user input with at most two rupee decimals. Do all intermediate percentage arithmetic in integers and reject unsafe totals. [Precision helpers](../../frontend/src/features/taxation/precision.ts) convert rates into hundredths of a percent. The regression case ₹50 × 0.57% now rounds to ₹0.29.

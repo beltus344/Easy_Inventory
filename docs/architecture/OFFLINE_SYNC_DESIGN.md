@@ -1,8 +1,18 @@
 # Offline sales, acknowledgment and recovery
 
-**Proposed contract.** API version and browser schema version are independent. Preserve [EasyInventoryDB version 2](../../frontend/src/offline/database.ts). No database upgrade or reset is part of Phase 13. See the [existing protocol](../backend-handoff/OFFLINE_SYNC_PROTOCOL.md) and [stress evidence](../../frontend/docs/phase-12/OFFLINE_STRESS_TEST_REPORT.md).
+## Phase 14.6 implementation
 
-## Current behavior and bridge to the server
+The [pilot protocol](../backend-handoff/OFFLINE_SYNC_PROTOCOL.md#phase-146-offline-cash-pilot) supersedes the earlier disconnected examples below. The existing POS application owns grants, allowances and submissions. A shift pins the installation, cashier, terminal and stock site. Authorization starts at issue. Every server action rechecks session access and ownership. Browser enrollment is per grant. The original operator must still have the authorized shift to submit new sales.
+
+The [server](../../backend/apps/pos/offline.py) freezes at most 100 named stock allocations. The signed feed contains versioned sellable SKU facts, variants, prices, MRP, barcodes, units, conversion ratios and lot or serial evidence. It excludes costs and customer data. Its cursor identifies the immutable set. A refresh reports which items have become ineligible, including price and status changes. It never substitutes a new price in an existing receipt. A failed download or local write leaves the prior committed catalog intact. Global feed clocks and workspace replacement are unnecessary for this bounded set.
+
+Pairing binds a short-lived code to the grant and browser identity. The client imports separate non-extractable Web Crypto keys for signing and verification. These permissions limit ordinary use. Same-origin malicious script could use the keys, read receipts, intercept enrollment or manipulate local storage and time. Pairing cannot attest physical hardware. Use a managed profile, secure origin, protected exports and independent physical reconciliation. A disconnected browser cannot learn new revocations. The server checks the original authorization epoch and current policy again on reconnect. Local time uses a server anchor and monotonic elapsed time with a 30-second drift check. Server receipt time controls expiry. Discrepancies freeze posting.
+
+## Earlier design and demo compatibility
+
+**Phase 13 proposal.** API version and browser schema version are independent. Preserve [EasyInventoryDB version 2](../../frontend/src/offline/database.ts). No database upgrade or reset is part of Phase 13. See the [existing protocol](../backend-handoff/OFFLINE_SYNC_PROTOCOL.md) and [stress evidence](../../frontend/docs/phase-12/OFFLINE_STRESS_TEST_REPORT.md).
+
+## Development mock behavior and bridge to the server
 
 |Existing stores|Preserve and adapt|
 |---|---|
@@ -29,9 +39,11 @@ These are two separate data paths. The [connected recovery sequence](../backend-
 |Outcome|Local pending, syncing, failed, review or conflict. Only a matching accepted ID, installation and frozen evidence under the current lease can remove an entry.|The operator's active shift lists unresolved checkout and cart UUIDs. A saved command must identify this checkout and sale. Conflict responses include `code`, `detail`, `commandId` and `retryable: false`. A missing lookup can still race a delayed request.|
 |Retry and interruption|Use the existing lease, backoff and manual review rules. Preserve old entries through logout, refresh and owner changes.|Look up the same command after reconnecting. Restore original permissions first. A saved result can be replayed with identical input. Changed input conflicts. Resolve or explicitly fence an unreceived attempt before another checkout or close.|
 
-**Remaining design decision.** The proposed disconnected sequence below assumed a shared sale and command UUID. Connected preparation currently assigns the command UUID on the server. Before accepting disconnected submissions, approve how a device will obtain or supply that key and persist its binding to the cart, tenders, enrollment and owner. Define migration eligibility, clock tolerances, conflict review and idempotency retention before enabling any uploader.
+**Historical decision point before Phase 14.6.** The proposed disconnected sequence below assumed a shared sale and command UUID. Connected preparation currently assigns the command UUID on the server. Before accepting disconnected submissions, approve how a device will obtain or supply that key and persist its binding to the cart, tenders, enrollment and owner. Define migration eligibility, clock tolerances, conflict review and idempotency retention before enabling any uploader.
 
 ## Proposed sequence
+
+The examples and larger catalog design below are historical proposals. Use the implemented pilot protocol above for integration.
 
 1. An authorized administrator pairs a known terminal and allowed branch/site with proof of possession. Issue a bounded offline grant tied to installation, terminal generation, user auth epoch, site, allowed operations, shift and expiry. A browser label is insufficient. Grant expiry, unreliable clock, missing enrollment, reboot without trusted proof or revoked rights block new offline activity. Existing sales survive. Require fresh session, CSRF and scope on reconnect. Revocation during disconnection cannot be instantaneous. Disable offline issue until risk limits are approved.
 2. Pin catalog versions and local shift. Generate one UUID for checkout/cart/sale/command and distinct UUIDs for each tender before sending. Persist complete immutable details, provisional label, sale, payments, reservations and queue item in one Dexie transaction before receipt or drawer action. On quota/abort retain the cart and show failure. A committed local receipt is provisional. External UPI/card recorded locally remains unconfirmed. Hold uncertain settlements for reconciliation. No assumed payment success.

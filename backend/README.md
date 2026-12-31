@@ -1,6 +1,6 @@
 # Easy Inventory backend
 
-Django runs as a single WSGI application for one business. Phase 14.1 covers private setup, sessions, delegated access and assigned locations. Phase 14.2 adds catalog and contact records with transactional commands. Phase 14.3 adds accounting configuration and financial drafts. Phases 14.4 and 14.4B add quantity-based inventory, multi-line counts and transfers, purchasing, physical returns and supplier draft comparison. The [API specification](../docs/backend-handoff/API_SPECIFICATION.yaml) marks implemented operations with `x-implementation` values `django-14.1`, `django-14.2`, `django-14.3`, `django-14.4`, `django-14.4b` and `django-14.5`. Other modules remain proposals or simulations.
+Django runs as a single WSGI application for one business. Phase 14.1 covers private setup, sessions, delegated access and assigned locations. Phase 14.2 adds catalog and contact records with transactional commands. Phase 14.3 adds accounting configuration and financial drafts. Phases 14.4 and 14.4B add quantity-based inventory, multi-line counts and transfers, purchasing, physical returns and supplier draft comparison. The [API specification](../docs/backend-handoff/API_SPECIFICATION.yaml) marks implemented operations with `x-implementation` values `django-14.1`, `django-14.2`, `django-14.3`, `django-14.4`, `django-14.4b`, `django-14.5`, `django-14.5b` and `django-14.6`. Other modules remain proposals or simulations.
 
 ## Native macOS setup
 
@@ -161,7 +161,7 @@ Use the same session, CSRF, UUID replay and conflict rules as [catalog writes](#
 
 ## Local connected register
 
-Phase 14.5B adds three operations for a total of 149 across 113 Django paths. Use the [API specification](../docs/backend-handoff/API_SPECIFICATION.yaml) with the same session, CSRF and command rules. The register is disabled with production settings.
+Phase 14.6 adds ten operations for a total of 159 across 123 Django paths. Use the [API specification](../docs/backend-handoff/API_SPECIFICATION.yaml) with the same session, CSRF and command rules. The register is disabled with production settings.
 
 1. Under **Settings** assign an operator a branch, a terminal and any needed warehouse. The Cashier role permits operating an assigned terminal. Manager, Business Admin, Business Owner and Super Admin can also review other operators within their location access. A reviewer needs no till assignment for review. An administrator cannot self-assign a till in this interface. An account without an assignment cannot open the register. Disabling an operator preserves their drawer. Restore their access to resume work.
 2. Configure a positive Retail price and use the restricted non-taxable flag. Zero GST by itself grants no eligibility. An installation with a GST registration cannot check out. Use INR, an active fiscal year and eligible stock. Selecting a customer records their identity. Pricing remains retail without customer discounts. Choose a location on **Point of sale**, enter opening cash and scan a complete code or select a product. F2 focuses search and F4 opens payment. Use configured units and one line per serialized unit.
@@ -171,9 +171,19 @@ Phase 14.5B adds three operations for a total of 149 across 113 Django paths. Us
 
 See [transaction rules](../docs/backend-handoff/TRANSACTION_RULES.md#connected-register) for API behavior and policy limits.
 
+## Offline cash pilot
+
+Use synthetic sales with the local Django settings and the connected frontend on a secure origin or loopback. Keep the demo origin separate. The browser needs Web Crypto, IndexedDB and Web Locks. No additional service or configuration secret is needed.
+
+1. The assigned cashier opens a shift online. A different Manager or higher with review and stock access opens **Sales → Shifts → Offline control**. Choose exact quantities at this site, check the batch and serial, enter a reason and issue the grant. Share the one-use code privately at the till.
+2. The cashier chooses **Point of sale → Offline register**, pairs within ten minutes, checks storage and verifies the allocated lines. Keep this tab open. Only a previously verified session can use the register during a network outage. A reload or restart requires online session verification.
+3. Use **Check and synchronize** to check reachability. When disconnected, select an allocated item or scan its exact code, enter the base quantity and tendered cash and record a provisional sale. Wait for the receipt. Never enter an uncertain connected checkout as another sale. Stop at the first of eight hours from issuance, 100 sales or ₹25,000 cumulative retained cash. Reconnecting never renews a grant.
+4. Return online as the original cashier on the same profile. Review each status and receipt. Follow [recovery instructions](../frontend/docs/DATA_RECOVERY.md) for failures. After all acknowledgments, resolve any remaining checkout and seal the manifest. A different authorized reviewer checks the receipts, cash and goods, records a reason and releases unused stock before shift close.
+5. Revocation and expiry preserve reservations. For an unused unpaired code the supervisor revokes, the cashier confirms zero sales and a reviewer verifies before release. For a paired device preserve the original journal. Record an investigation for discrepancies. Never substitute another device or issue replacement stock before reconciliation.
+
 ## Schema and limits
 
-The migrated database has 75 tables including Django infrastructure and 66 applied migrations. Phase 14.5B adds two tables and three migrations. Existing full returns acquire their original base quantities and obligations from immutable allocations. Historical checkouts require no retroactive action. Phase 14.5 adds 12 tables and 11 migrations. Phase 14.4 added ten tables and nine migrations. Phase 14.4B added four tables and three migrations. Reference data includes five unit codes and four price lists. Migration does not complete installation.
+The migrated database has 78 tables including Django infrastructure and 67 applied migrations. Phase 14.6 adds three tables in one migration. Phase 14.5B adds two tables and three migrations. Existing full returns acquire their original base quantities and obligations from immutable allocations. Historical checkouts require no retroactive action. Phase 14.5 adds 12 tables and 11 migrations. Phase 14.4 added ten tables and nine migrations. Phase 14.4B added four tables and three migrations. Reference data includes five unit codes and four price lists. Migration does not complete installation.
 
 |Owner|Tables|
 |---|---|
@@ -188,16 +198,16 @@ The migrated database has 75 tables including Django infrastructure and 66 appli
 |Document configuration|`business_documentpolicy`, `business_numberseries`|
 |Billing|`billing_document`, `billing_documentline`, `billing_snapshot`|
 |Inventory|`inventory_lot`, `inventory_serial`, `inventory_balance`, `inventory_movement`, `inventory_stockcount`, `inventory_transfer`, `inventory_transferdiscrepancy`|
-|POS|`pos_shift`, `pos_cart`, `pos_adjustment`, `pos_checkoutattempt`|
+|POS|`pos_shift`, `pos_cart`, `pos_adjustment`, `pos_checkoutattempt`, `pos_offlinegrant`, `pos_allowance`, `pos_submission`|
 |Sales|`sales_sale`, `sales_allocation`, `sales_salereturn`, `sales_returnitem`|
 |Payments|`payments_payment`, `payments_allocation`, `payments_cashmovement`, `payments_refund`, `payments_refundobligation`|
 |Purchases|`purchases_purchaseorder`, `purchases_orderline`, `purchases_receipt`, `purchases_receiptline`, `purchases_purchasereturn`, `purchases_returnline`, `purchases_invoicematch`|
 
-A year ends at the exclusive anniversary boundary. GSTIN format and receipt preferences are identity and configuration only. Statutory processing, financial posting and offline synchronization are outside this phase. The application records request IDs, actor and affected entity IDs. Failed login identifiers are keyed digests. Audit records are append-oriented. Privileged database writes and bulk ORM operations can bypass application protections.
+A year ends at the exclusive anniversary boundary. GSTIN format and receipt preferences are identity and configuration only. Statutory processing, financial posting and production offline use remain disabled. The application records request IDs, actor and affected entity IDs. Failed login identifiers are keyed digests. Audit records are append-oriented. Privileged database writes and bulk ORM operations can bypass application protections.
 
 ## Verification
 
-Run inside `backend/` with the virtual environment active. Pytest uses real PostgreSQL and a pre-provisioned test database. Transaction tests flush **test data only**. Keep the test database disposable and never point it at a business installation. The connected test starts temporary loopback servers and a fresh Chrome profile. It requires the [frontend toolchain](../README.md#run-in-a-browser-with-sample-data), installed frontend dependencies and Chrome. Run the separate mock Playwright suite afterwards to avoid concurrent browser load. Migration tests use rollback-only schemas in the test database for fresh creation, upgrades through Phase 14.5 to 14.5B and reversal. Never reverse a populated catalog to test a migration.
+Run inside `backend/` with the virtual environment active. Pytest uses real PostgreSQL and a pre-provisioned test database. Transaction tests flush **test data only**. Keep the test database disposable and never point it at a business installation. Connected tests start temporary loopback servers and isolated Chrome profiles, including the two-terminal offline drill. They require the [frontend toolchain](../README.md#run-in-a-browser-with-sample-data), installed frontend dependencies and Chrome. Run the separate mock Playwright suite afterwards to avoid concurrent browser load. Migration tests use rollback-only schemas in the test database for fresh creation, upgrades through Phase 14.5B to 14.6 and reversal. Never reverse a populated catalog to test a migration.
 
 ```sh
 python manage.py check

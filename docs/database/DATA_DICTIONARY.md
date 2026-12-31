@@ -2,6 +2,14 @@
 
 **Phase 13 proposal** · [Overview](DATABASE_ARCHITECTURE.md) · [All relationships](erd/RELATIONSHIPS.md) · [Cross-row constraints](DATABASE_CONSTRAINTS.md) · [Query plans](INDEXING_STRATEGY.md)
 
+**Phase 14.6 implementation.** [Migration 0003](../../backend/apps/pos/migrations/0003_offline_grants.py) extends POS. Existing shift, site, installation, command and balance relationships define scope. The three additions are physical PostgreSQL tables.
+
+|Table|Identity and protected facts|
+|---|---|
+|`pos_offlinegrant`|One per shift and issue command. Unique nullable device UUID, authorization epoch, expiry, bounded count and paise limits, enrollment and last sync times, revocation, ordered manifest, release and version. The drawer cannot close while unreleased.|
+|`pos_allowance`|Unique grant and balance. Immutable catalog snapshot and positive allocated quantity, increasing consumed quantity up to the allocation and monotonic version. Both quantities use six decimal places. A balance cannot fall below outstanding reservations.|
+|`pos_submission`|Primary key references the durable command. Original JSON evidence without the proof, fingerprint, grant, sequence and acceptance flag are immutable. Only one accepted row per grant and sequence. The linked command retains the outcome.|
+
 **Phase 14.5 implementation.** See the [table list](../../backend/README.md#schema-and-limits). `access_terminalaccess` pairs an operator and terminal. A shift fixes operator, terminal, branch, site and INR. Opening, closing and optional review commands identify the actors. Conditional uniqueness excludes simultaneous open or pending drawers per operator or terminal. Carts store server-validated line inputs and a version. Drawer adjustments retain a request and an independent decision.
 
 The cart UUID becomes the sale UUID. The sale references its command, shift and internal billing document. The document links the customer party, installation and immutable snapshot. Its lines hold base quantities, entered quantities, rates and tax classification. Sale allocations tie each line to one or more issue movements. A return item references the original line and condition. A return allocation links exactly one original allocation to the corresponding incoming movement. The sale remains unchanged.
