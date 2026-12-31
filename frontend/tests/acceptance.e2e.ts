@@ -482,3 +482,49 @@ test('development resource operations validate, paginate and reject a stale writ
   })
   expect(results).toEqual([5, 2, 'Snacks', 1, 200, 409, 'Shelf', 400, '69500', 500, 200, 404])
 })
+
+test('v3 migration keeps v2 operator, lease and unsent sales separate in Chromium', async ({ page }) => {
+  await page.route('**/upgrade-check', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Offline upgrade</title>' }),
+  )
+  await page.goto('/upgrade-check')
+  const result = await page.evaluate(async () => {
+    const source = '/src/offline/database.ts'
+    const { InventoryDatabase } = (await import(source)) as typeof import('../src/offline/database')
+    const prior = new InventoryDatabase('EasyInventoryDB', 2)
+    const entry = {
+      id: crypto.randomUUID(),
+      operator: crypto.randomUUID(),
+      installation: crypto.randomUUID(),
+      terminal: crypto.randomUUID(),
+      shift: crypto.randomUUID(),
+      attempts: 2,
+      until: 12345,
+      next: 9876,
+      status: 'syncing',
+    }
+    await prior.table('syncQueue').add(entry)
+    const stores = prior.tables.map((t) => t.name)
+    prior.close()
+    const current = new InventoryDatabase()
+    await current.open()
+    const values = {
+      old: stores.length,
+      original: entry,
+      copied: await current.syncQueue.get(entry.id),
+      version: current.verno,
+      added: current.tables
+        .map((t) => t.name)
+        .filter((n) => !stores.includes(n))
+        .sort(),
+      pending: await current.journal.count(),
+    }
+    current.close()
+    return values
+  })
+  expect(result.old).toBe(15)
+  expect(result.version).toBe(3)
+  expect(result.added).toEqual(['allowances', 'grants', 'journal'])
+  expect(result.copied).toEqual(result.original)
+  expect(result.pending).toBe(0)
+})
