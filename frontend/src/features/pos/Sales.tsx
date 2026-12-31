@@ -22,6 +22,8 @@ import {
   usePage,
   useRegisterCommand,
 } from '@/api/register'
+import { env } from '@/config'
+import { Supervise } from './Offline'
 import { printDocument } from '@/hardware/printer'
 import '../billing/print.css'
 
@@ -353,6 +355,10 @@ export default function Sales() {
                       Drawer
                     </Button>
                     {review(s, 'shifts')}
+                    {env.VITE_ENABLE_OFFLINE &&
+                      s.state === 'open' &&
+                      s.operator !== user.id &&
+                      user.actions?.includes('pos_review') && <Supervise shift={s} />}
                   </>
                 }
               >

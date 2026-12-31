@@ -144,8 +144,14 @@ def test_catalog_migrations(upgrade):
             executor.migrate([("payments", "0004_seal_register")])
             assert len(connection.introspection.table_names()) == 73
             executor = MigrationExecutor(connection)
+            executor.migrate(
+                [("pos", "0002_checkoutattempt"), ("payments", "0005_refundobligation")]
+            )
+            assert len(connection.introspection.table_names()) == 75
+            executor = MigrationExecutor(connection)
         apps = executor.migrate(executor.loader.graph.leaf_nodes()).apps
-        assert len(connection.introspection.table_names()) == 75
+        assert len(connection.introspection.table_names()) == 78
+        assert not apps.get_model("pos", "OfflineGrant").objects.exists()
         assert (
             apps.get_model("auth", "Group")
             .objects.get(name="Cashier")

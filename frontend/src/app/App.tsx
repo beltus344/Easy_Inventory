@@ -36,10 +36,15 @@ export default function App() {
     function update() {
       useSession.setState({ online: navigator.onLine })
     }
+    function changed(e: StorageEvent) {
+      if (!mock && e.key === 'register-session-ended') expire()
+    }
+    window.addEventListener('storage', changed)
     window.addEventListener('session-expired', expire)
     window.addEventListener('online', update)
     window.addEventListener('offline', update)
     return () => {
+      window.removeEventListener('storage', changed)
       window.removeEventListener('session-expired', expire)
       window.removeEventListener('online', update)
       window.removeEventListener('offline', update)

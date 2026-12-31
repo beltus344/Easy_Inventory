@@ -466,6 +466,14 @@ def test_entire_published_contract():
     }
     assert not safeguards & published
     published |= safeguards
+    offline = {
+        ("/api" + path, method)
+        for path, ops in doc["paths"].items()
+        for method, op in ops.items()
+        if op.get("x-implementation") == "django-14.6"
+    }
+    assert len(offline) == 10 and not offline & published
+    published |= offline
     validate_schema(doc)
     assert published == {(path, method) for path, ops in schema["paths"].items() for method in ops}
     for path, method in published:
@@ -479,6 +487,7 @@ def test_entire_published_contract():
             "django-14.4b",
             "django-14.5",
             "django-14.5b",
+            "django-14.6",
         }:
             assert {"$ref": "#/components/parameters/Csrf"} in stated["parameters"]
             if not path.endswith(("/import-preview/", "/pos/quote/")):

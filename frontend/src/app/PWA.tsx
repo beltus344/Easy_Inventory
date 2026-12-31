@@ -10,7 +10,7 @@ export function PWA() {
     needRefresh: [refresh],
     updateServiceWorker,
   } = useRegisterSW()
-  // Only inspect a legacy production queue when a shell replacement is actually pending.
+  // Avoid opening connected browser storage until a shell replacement is pending.
   const active = useLiveQuery(
     async () => {
       if (!mock && !refresh) return true

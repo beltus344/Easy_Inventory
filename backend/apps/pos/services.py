@@ -7,7 +7,7 @@ from apps.commands.services import Conflict, check_version, command_fingerprint
 from apps.inventory.services import require_state
 from apps.payments.services import cash, expected_cash, require_refund_clearance
 
-from .models import Adjustment, Cart, CheckoutAttempt, Shift
+from .models import Adjustment, Cart, CheckoutAttempt, OfflineGrant, Shift
 
 
 def open_shift(actor, scope, key, data):
@@ -48,6 +48,10 @@ def advance(row):
 
 def close_shift(shift, key, data, version):
     check_version(shift, version)
+    if OfflineGrant.objects.filter(shift=shift, released_at=None).exists():
+        raise Conflict(
+            "offline_open", "Seal the offline manifest and obtain independent reconciliation first."
+        )
     if shift.attempts.filter(resolution=None).exists():
         raise Conflict("unresolved", "Confirm the previous checkout before closing.")
     if shift.cart_set.filter(state__in=["held", "resumed"]).exists():

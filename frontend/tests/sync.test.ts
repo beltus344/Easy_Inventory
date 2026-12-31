@@ -53,7 +53,7 @@ it('upgrades a v1 queue without dropping the original UUID, customer, cart or sa
   await old.table('carts').add({ id: 'saved' })
   await old.table('customers').add(d.customers[0])
   old.close()
-  const upgraded = new InventoryDatabase(name)
+  const upgraded = new InventoryDatabase(name, 2)
   await upgraded.open()
   expect(upgraded.verno).toBe(2)
   expect(await upgraded.syncQueue.get(id)).toMatchObject({

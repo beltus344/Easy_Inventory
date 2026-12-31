@@ -61,7 +61,9 @@ class Years(generics.ListAPIView):
 class FinancialAudit(generics.ListAPIView):
     serializer_class = Event
     queryset = AuditEvent.objects.filter(
-        Q(command__operation__startswith="finance.") | Q(command__operation__startswith="pos.")
+        Q(command__operation__startswith="finance.")
+        | Q(command__operation__startswith="pos.")
+        | Q(command__operation__startswith="offline.")
     ).order_by("-created_at", "pk")
 
     def get_queryset(self):

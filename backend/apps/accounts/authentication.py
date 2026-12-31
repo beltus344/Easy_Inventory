@@ -33,7 +33,9 @@ class BrowserSession(SessionAuthentication):
             record(request, "session.expired", user, actor=user)
             logout(request._request)
             raise AuthenticationFailed("Sign in again.")
-        session["seen"] = now
+        # Foreground register polling must not count as cashier activity.
+        if request.path not in ("/api/v2/offline/status/", "/api/v2/offline/catalog/"):
+            session["seen"] = now
         return result
 
 

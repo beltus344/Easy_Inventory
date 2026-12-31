@@ -10,6 +10,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.business.models import Site
 from apps.commands.services import Conflict, check_version
+from apps.pos.models import Allowance
 from apps.products.models import SKU
 
 from .models import Balance, Lot, Movement, Serial, StockCount, Transfer
@@ -23,6 +24,7 @@ def ensure_retirable(sku):
 
     if (
         Balance.objects.filter(sku=sku, quantity__gt=0).exclude(condition="written_off").exists()
+        or Allowance.objects.filter(balance__sku=sku, grant__released_at=None).exists()
         or StockCount.objects.filter(balance__sku=sku, state="pending").exists()
         or Transfer.objects.filter(
             source__sku=sku, state__in=["pending", "approved", "dispatched"]
@@ -123,9 +125,21 @@ def require_state(obj, *states):
         raise Conflict("invalid_state", "This operation is unavailable in the current state.")
 
 
+def reservations():
+    return Allowance.objects.filter(grant__released_at=None)
+
+
+def reserved(balance):
+    return (
+        reservations()
+        .filter(balance=balance)
+        .aggregate(amount=Sum(F("allocated") - F("consumed"), default=Decimal(0)))["amount"]
+    )
+
+
 def available(source, amount):
     base_quantity(source.sku, amount)
-    if amount > source.quantity:
+    if amount > source.quantity - reserved(source):
         raise Conflict("insufficient_stock", "Insufficient stock in this location and condition.")
     if source.expired or source.condition != "sellable":
         raise Conflict("unavailable", "Choose unexpired, sellable stock.")
@@ -145,6 +159,8 @@ class Posting:
             raise Conflict("unchanged", "No stock change.")
         if after < 0 or after > LIMIT:
             raise Conflict("stock_limit", "Stock cannot be negative or exceed the supported range.")
+        if delta < 0 and after < reserved(balance):
+            raise Conflict("reserved_stock", "This stock is allocated to an offline register.")
         if balance.condition == "sellable" and delta > 0 and balance.expired:
             raise Conflict("expired", "Expired stock must be segregated.")
         if balance.serial_id and (
@@ -206,6 +222,10 @@ class Posting:
                 "stale_version",
                 "Refresh the stock balance before submitting.",
                 0 if new else balance.version,
+            )
+        if kind in (None, "set") and reserved(balance):
+            raise Conflict(
+                "reserved_stock", "Reconcile offline allocations before a physical count or reset."
             )
         if not kind:
             if balance.serial_id and amount > 1:
@@ -409,7 +429,18 @@ def change_lines(posting, rows, action, data):
         posting.transfer(row, action, {**data, **selected.get(row.pk, {})})
 
 
-def eligible_stock(queryset):
+def eligible_stock(queryset, *, allocated=False):
+    if not allocated:
+        held = (
+            reservations()
+            .filter(balance_id=OuterRef("pk"))
+            .values("balance_id")
+            .annotate(total=Sum(F("allocated") - F("consumed")))
+            .values("total")
+        )
+        queryset = queryset.annotate(
+            free=F("quantity") - Coalesce(Subquery(held), Decimal(0))
+        ).filter(free__gt=0)
     return queryset.filter(
         Q(lot__expiry=None) | Q(lot__expiry__gte=timezone.localdate()),
         condition="sellable",

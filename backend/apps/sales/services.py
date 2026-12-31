@@ -69,9 +69,7 @@ def pricing(sku):
 
 def availability(rows, site):
     stock = eligible_stock(Balance.objects.filter(site=site, sku__in=rows)).order_by()
-    totals = dict(
-        stock.values("sku_id").annotate(total=Sum("quantity")).values_list("sku_id", "total")
-    )
+    totals = dict(stock.values("sku_id").annotate(total=Sum("free")).values_list("sku_id", "total"))
     for sku in rows:
         rate, blocked = pricing(sku)
         yield dict(
@@ -91,7 +89,7 @@ def availability(rows, site):
         )
 
 
-def calculate(shift, data, *, lock=False):
+def calculate(shift, data, *, lock=False, reserved=None):
     branch = shift.branch
     if (
         Registration.objects.filter(installation=branch.installation).exists()
@@ -113,15 +111,17 @@ def calculate(shift, data, *, lock=False):
     if ids != products.keys():
         raise Conflict("unavailable", "Product or base unit is no longer active.")
     eligible = eligible_stock(
-        Balance.objects.filter(site=shift.site, sku_id__in=ids)
+        Balance.objects.filter(site=shift.site, sku_id__in=ids), allocated=reserved is not None
     ).select_related("sku__base_unit", "lot", "serial")
+    if reserved is not None:
+        eligible = eligible.filter(pk__in=reserved)
     if lock:
         eligible = eligible.select_for_update(of=("self",))
     pools = defaultdict(list)
     remaining = {}
     for b in eligible:
         pools[b.sku_id, b.serial.code if b.serial else None].append(b)
-        remaining[b.pk] = b.quantity
+        remaining[b.pk] = reserved[b.pk] if reserved is not None else b.free
     lines = []
     total = 0
     for row in data["lines"]:
@@ -146,6 +146,8 @@ def calculate(shift, data, *, lock=False):
         needed = amount
         splits = []
         for b in pools[sku.pk, row.get("serial")]:
+            if reserved is not None and b.pk != row["balance"]:
+                continue
             used = min(needed, remaining[b.pk])
             if used:
                 remaining[b.pk] -= used
@@ -257,9 +259,9 @@ def change_cart(shift, pk, version, resume):
     return cart, [("pos." + cart.state, cart)]
 
 
-def checkout(shift, key, data):
+def checkout(shift, key, data, *, reserved=None):
     check_attempt(shift, key, data)
-    total, lines, customer = calculate(shift, data, lock=True)
+    total, lines, customer = calculate(shift, data, lock=True, reserved=reserved)
     cart = save_cart(shift, data, "converted")
     today = timezone.localdate()
     installation = shift.branch.installation

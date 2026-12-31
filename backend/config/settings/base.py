@@ -95,7 +95,7 @@ REST_FRAMEWORK = {
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "Easy Inventory foundation",
-    "VERSION": "0.14.5b",
+    "VERSION": "0.14.6",
     "ENUM_NAME_OVERRIDES": {
         "TenderMethod": ["Cash", "UPI", "Card"],
         "AccountKind": "apps.accounting.models.KINDS",

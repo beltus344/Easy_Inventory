@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Easy Inventory API
-  version: 0.14.5b
+  version: 0.14.6
   description: >-
-    Django implements only operations marked x-implementation django-14.1, django-14.2, django-14.3, django-14.4, django-14.4b, django-14.5 or django-14.5b.
+    Django implements only operations marked x-implementation django-14.1, django-14.2, django-14.3, django-14.4, django-14.4b, django-14.5, django-14.5b or django-14.6.
     The MSW status preserves development compatibility. Foundation, Master, Finance, Stock and Register schemas describe Django.
     Other operations remain simulations or proposals. Start with GET /v1/auth/csrf/ to set
     csrftoken, send X-CSRFToken on all unsafe requests and read the cookie again after login.
@@ -31,6 +31,11 @@ info:
     For connected checkout prepare payloadVersion 1, use the returned resourceId as checkout commandId,
     then resolve only a matching outcome. Keep a missing result pending until the operator fences late delivery.
     Returns allow full quantities only. Handover accepts an outstanding single electronic obligation without settlement.
+    Offline pilot actions require an assigned cashier or independent reviewer in the same scope.
+    Catalog evidence is a signed JSON string. Verify before applying a cursor. The pairing code
+    and verification material are private and must never enter logs or recovery files.
+    For sync use a single sale UUID for command, idempotency header and receipt.
+    Only exact cash in base units is permitted. Confirm the fingerprint before acknowledging.
 servers:
   - url: /api
 security:
@@ -1775,46 +1780,6 @@ paths:
         default:
           $ref: '#/components/responses/Error'
       operationId: postV2NotificationsIdRead
-  /v2/sync/:
-    post:
-      x-status: proposed
-      summary: POST /v2/sync/
-      parameters:
-        - $ref: '#/components/parameters/Csrf'
-        - $ref: '#/components/parameters/Idempotency'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SyncCommand'
-      responses:
-        '200':
-          $ref: '#/components/responses/SyncResult'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: postV2Sync
-  /v2/sync/{commandId}/:
-    get:
-      x-status: proposed
-      summary: GET /v2/sync/{commandId}/
-      parameters:
-        - in: path
-          name: commandId
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        '200':
-          $ref: '#/components/responses/SyncResult'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: getV2SyncCommandId
   /v2/gst/summary/:
     get:
       x-status: proposed
@@ -8137,6 +8102,423 @@ paths:
       x-implementation: django-14.5b
       x-status: implemented
       summary: Accept responsibility for an approved unpaid single electronic return
+  /v2/offline/catalog/:
+    get:
+      operationId: v2_offline_catalog_retrieve
+      parameters:
+        - in: header
+          name: X-Device-Proof
+          schema:
+            type: string
+          required: true
+        - in: query
+          name: cursor
+          schema:
+            type: string
+        - in: query
+          name: shift
+          schema:
+            type: string
+            format: uuid
+          required: true
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfflineFeedResult'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.6
+      x-status: implemented
+      summary: Fetch the bounded signed allocation set or refresh its invalidated items and accepted prefix
+  /v2/offline/enroll/:
+    post:
+      operationId: v2_offline_enroll_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfflineEnrollRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfflineEnrolled'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.6
+      x-status: implemented
+      summary: Bind the original cashier browser to one grant with proof of pairing
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/offline/issue/:
+    post:
+      operationId: v2_offline_issue_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfflineIssueGrantRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfflineIssued'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.6
+      x-status: implemented
+      summary: Reserve stock for one shift and issue a ten-minute pairing code to an independent reviewer
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/offline/recovery/:
+    post:
+      operationId: v2_offline_recovery_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfflineRecoveryCheckRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.6
+      x-status: implemented
+      summary: Authorize a recovery file matching the original grant and accepted prefix
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/offline/review/:
+    post:
+      operationId: v2_offline_review_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfflineGrantReviewRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.6
+      x-status: implemented
+      summary: Record a reasoned investigation, revoke access or independently release a sealed grant
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/offline/seal/:
+    post:
+      operationId: v2_offline_seal_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfflineManifestRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.6
+      x-status: implemented
+      summary: Confirm the complete ordered journal and retained cash before reconciliation
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/offline/status/:
+    get:
+      operationId: v2_offline_status_retrieve
+      parameters:
+        - in: query
+          name: shift
+          schema:
+            type: string
+            format: uuid
+          required: true
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfflineGrantState'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.6
+      x-status: implemented
+      summary: Read scoped enrollment, allowances, outcomes and review history for the shift
+  /v2/offline/stock/:
+    get:
+      operationId: v2_offline_stock_list
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: shift
+          schema:
+            type: string
+            format: uuid
+          required: true
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OfflineBalanceOption'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.6
+      x-status: implemented
+      summary: Search up to 100 eligible stock balances at the selected drawer site
+  /v2/sync/:
+    post:
+      operationId: v2_sync_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfflineLocalSaleRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfflineSyncResult'
+          description: ''
+        '409':
+          description: Permanent conflict. Keep the original journal and reservations for review.
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.6
+      x-status: implemented
+      summary: Validate and atomically post an original offline cash sale or replay the sealed result
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/sync/{commandId}/:
+    get:
+      operationId: v2_sync_retrieve
+      parameters:
+        - in: path
+          name: commandId
+          schema:
+            type: string
+            format: uuid
+          required: true
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfflineSyncResult'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+        '409':
+          description: Permanent conflict. Keep the original journal and reservations for review.
+      x-implementation: django-14.6
+      x-status: implemented
+      summary: Recover a matching offline outcome as the original cashier
 components:
   securitySchemes:
     session:
@@ -8265,6 +8647,528 @@ components:
         minLength: 1
       description: Current resource entity tag
   schemas:
+    OfflineActionEnum:
+      enum:
+        - revoke
+        - investigate
+        - release
+      type: string
+      description: '* `revoke` - revoke
+
+        * `investigate` - investigate
+
+        * `release` - release'
+    OfflineBalanceOption:
+      type: object
+      properties:
+        balance:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        available:
+          type: string
+        sku:
+          type: string
+        unit:
+          type: string
+        batch:
+          type: string
+        serial:
+          type: string
+      required:
+        - available
+        - balance
+        - batch
+        - serial
+        - sku
+        - unit
+        - version
+    OfflineCashTenderMethodEnum:
+      enum:
+        - Cash
+      type: string
+      description: '* `Cash` - Cash'
+    OfflineCashTenderRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        method:
+          $ref: '#/components/schemas/OfflineCashTenderMethodEnum'
+        amount:
+          type: string
+          pattern: ^[0-9]{1,16}$
+          description: INR paise, up to 9007199254740991.
+        tendered:
+          type: string
+          pattern: ^[0-9]{1,16}$
+          description: INR paise, up to 9007199254740991.
+      required:
+        - amount
+        - id
+        - method
+        - tendered
+    OfflineEnrollRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        shift:
+          type: string
+          format: uuid
+        grant:
+          type: string
+          format: uuid
+        device:
+          type: string
+          format: uuid
+        proof:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{64}$
+      required:
+        - commandId
+        - context
+        - device
+        - grant
+        - proof
+        - shift
+    OfflineEnrolled:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        resourceId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        status:
+          type: string
+        postedAt:
+          type: string
+          format: date-time
+        auditId:
+          type: string
+          format: uuid
+        verificationKey:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+      required:
+        - auditId
+        - commandId
+        - postedAt
+        - resourceId
+        - status
+        - version
+    OfflineFeedResult:
+      type: object
+      properties:
+        evidence:
+          type: string
+        signature:
+          type: string
+      required:
+        - evidence
+        - signature
+    OfflineGrantReviewRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        shift:
+          type: string
+          format: uuid
+        grant:
+          type: string
+          format: uuid
+        action:
+          $ref: '#/components/schemas/OfflineActionEnum'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        version:
+          type: integer
+          minimum: 1
+      required:
+        - action
+        - commandId
+        - context
+        - grant
+        - reason
+        - shift
+        - version
+    OfflineGrantState:
+      type: object
+      properties:
+        grant:
+          type: string
+          format: uuid
+          nullable: true
+        state:
+          type: string
+        version:
+          type: integer
+        device:
+          type: string
+          format: uuid
+          nullable: true
+        enrolled:
+          type: string
+          format: date-time
+          nullable: true
+        expires:
+          type: string
+          format: date-time
+        lastSync:
+          type: string
+          format: date-time
+          nullable: true
+        manifest:
+          nullable: true
+        allowances:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        submissions:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        reviews:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+        - grant
+        - state
+    OfflineIssueGrantRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        shift:
+          type: string
+          format: uuid
+        allocations:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfflineReserveRequest'
+      required:
+        - allocations
+        - commandId
+        - context
+        - reason
+        - shift
+    OfflineIssued:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        resourceId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        status:
+          type: string
+        postedAt:
+          type: string
+          format: date-time
+        auditId:
+          type: string
+          format: uuid
+        pairing:
+          type: string
+      required:
+        - auditId
+        - commandId
+        - postedAt
+        - resourceId
+        - status
+        - version
+    OfflineLocalLineRequest:
+      type: object
+      properties:
+        allowance:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+        product:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 180
+        sku:
+          type: string
+          minLength: 1
+          maxLength: 80
+        version:
+          type: integer
+          minimum: 1
+        variant:
+          type: string
+          maxLength: 100
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 24
+        serial:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 100
+        batch:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 80
+        expiry:
+          type: string
+          format: date
+          nullable: true
+        price:
+          type: string
+          pattern: ^[0-9]{1,16}$
+          description: INR paise, up to 9007199254740991.
+        digest:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{64}$
+      required:
+        - allowance
+        - batch
+        - digest
+        - expiry
+        - name
+        - price
+        - product
+        - quantity
+        - serial
+        - sku
+        - unit
+        - variant
+        - version
+    OfflineLocalSaleRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        shift:
+          type: string
+          format: uuid
+        grant:
+          type: string
+          format: uuid
+        device:
+          type: string
+          format: uuid
+        proof:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{64}$
+        installation:
+          type: string
+          format: uuid
+        operator:
+          type: string
+          format: uuid
+        payloadVersion:
+          $ref: '#/components/schemas/OfflinePayloadVersionEnum'
+        sequence:
+          type: integer
+          maximum: 100
+          minimum: 1
+        created:
+          type: string
+          format: date-time
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfflineLocalLineRequest'
+        tender:
+          $ref: '#/components/schemas/OfflineCashTenderRequest'
+        change:
+          type: string
+          pattern: ^[0-9]{1,16}$
+          description: INR paise, up to 9007199254740991.
+      required:
+        - change
+        - commandId
+        - context
+        - created
+        - device
+        - grant
+        - installation
+        - lines
+        - operator
+        - payloadVersion
+        - proof
+        - sequence
+        - shift
+        - tender
+    OfflineManifestRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        shift:
+          type: string
+          format: uuid
+        grant:
+          type: string
+          format: uuid
+        fingerprints:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            pattern: ^[a-f0-9]{64}$
+          maxItems: 100
+        total:
+          type: string
+          pattern: ^[0-9]{1,16}$
+          description: INR paise, up to 9007199254740991.
+        proof:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{64}$
+      required:
+        - commandId
+        - context
+        - fingerprints
+        - grant
+        - shift
+        - total
+    OfflinePayloadVersionEnum:
+      enum:
+        - 1
+      type: integer
+      description: '* `1` - 1'
+    OfflineRecoveryCheckRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        shift:
+          type: string
+          format: uuid
+        grant:
+          type: string
+          format: uuid
+        fingerprints:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            pattern: ^[a-f0-9]{64}$
+          maxItems: 100
+          minItems: 1
+        proof:
+          type: string
+          minLength: 1
+          pattern: ^[a-f0-9]{64}$
+      required:
+        - commandId
+        - context
+        - fingerprints
+        - grant
+        - proof
+        - shift
+    OfflineReserveRequest:
+      type: object
+      properties:
+        balance:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+        version:
+          type: integer
+          minimum: 1
+      required:
+        - balance
+        - quantity
+        - version
+    OfflineSyncResult:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        resourceId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        status:
+          type: string
+        postedAt:
+          type: string
+          format: date-time
+        auditId:
+          type: string
+          format: uuid
+        fingerprint:
+          type: string
+        grant:
+          type: string
+          format: uuid
+        sequence:
+          type: integer
+        amount:
+          type: string
+          pattern: ^[0-9]{1,16}$
+          description: INR paise, up to 9007199254740991.
+      required:
+        - amount
+        - auditId
+        - commandId
+        - fingerprint
+        - grant
+        - postedAt
+        - resourceId
+        - sequence
+        - status
+        - version
     RegisterSettlementStatusEnum:
       enum:
         - awaiting_approval

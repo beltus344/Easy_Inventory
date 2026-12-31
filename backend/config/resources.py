@@ -7,6 +7,7 @@ from apps.commands.views import AuditView, StatusView
 from apps.customers.views import Customers
 from apps.inventory import views as stock
 from apps.pos import views as register
+from apps.pos.sync import Offline, Synchronization
 from apps.products import views
 from apps.purchases.views import Matches, Orders, Receipts, Returns
 from apps.suppliers.views import Suppliers
@@ -38,6 +39,8 @@ router.register("purchases/receipts", Receipts, basename="purchase.receipts")
 router.register("purchases/returns", Returns, basename="purchase.returns")
 router.register("purchases/matches", Matches, basename="purchase.matches")
 
+router.register("sync", Synchronization, basename="pos.sync")
+router.register("offline", Offline, basename="pos.offline")
 router.register("pos/terminals", register.Terminals, basename="pos.terminals")
 router.register("pos/products", register.Products, basename="pos.products")
 router.register("pos/carts", register.Carts, basename="pos.carts")

@@ -4,7 +4,7 @@ from decimal import Decimal
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers as s
 
-from apps.commands.serializers import CommandInput, Scope, StrictInput
+from apps.commands.serializers import CommandInput, Outcome, Scope, StrictInput
 from apps.inventory.serializers import StockQuantity
 from apps.payments.models import CashMovement, Payment, Refund, RefundObligation
 from apps.payments.services import electronic_only
@@ -508,3 +508,122 @@ class RefundDetail(s.ModelSerializer):
     class Meta:
         model = Refund
         fields = ("id", "sale", "original", "amount", "request", "created_at")
+
+
+class Reserve(StrictInput):
+    balance = s.UUIDField()
+    quantity = StockQuantity()
+    version = s.IntegerField(min_value=1)
+
+
+class IssueGrant(Decision):
+    allocations = Reserve(many=True, min_length=1, max_length=100)
+
+
+class GrantAction(OnShift):
+    grant = s.UUIDField()
+
+
+class Enroll(GrantAction):
+    device = s.UUIDField()
+    proof = s.RegexField("^[a-f0-9]{64}$")
+
+
+class RecoveryCheck(GrantAction):
+    fingerprints = s.ListField(child=s.RegexField("^[a-f0-9]{64}$"), max_length=100, min_length=1)
+    proof = s.RegexField("^[a-f0-9]{64}$")
+
+
+class Enrolled(Outcome):
+    verificationKey = s.RegexField("^[a-f0-9]{64}$", required=False)
+
+
+class GrantReview(GrantAction):
+    action = s.ChoiceField(choices=["revoke", "investigate", "release"])
+    reason = s.CharField(max_length=240)
+    version = s.IntegerField(min_value=1)
+
+
+class Manifest(GrantAction):
+    fingerprints = s.ListField(child=s.RegexField("^[a-f0-9]{64}$"), max_length=100)
+    total = Paise()
+    proof = s.RegexField("^[a-f0-9]{64}$", required=False)
+
+
+class LocalLine(StrictInput):
+    allowance = s.UUIDField()
+    quantity = StockQuantity()
+    product = s.UUIDField()
+    name = s.CharField(max_length=180, trim_whitespace=False)
+    sku = s.CharField(max_length=80, trim_whitespace=False)
+    version = s.IntegerField(min_value=1)
+    variant = s.CharField(allow_blank=True, max_length=100, trim_whitespace=False)
+    unit = s.CharField(max_length=24)
+    serial = s.CharField(allow_null=True, max_length=100)
+    batch = s.CharField(allow_null=True, max_length=80)
+    expiry = s.DateField(allow_null=True)
+    price = Paise()
+    digest = s.RegexField("^[a-f0-9]{64}$")
+
+
+class CashTender(StrictInput):
+    id = s.UUIDField()
+    method = s.ChoiceField(choices=["Cash"])
+    amount = Paise(min_value=Decimal(1))
+    tendered = Paise(min_value=Decimal(1))
+
+    def validate(self, attrs):
+        if attrs["tendered"] < attrs["amount"]:
+            raise s.ValidationError("Enter sufficient cash.")
+        return attrs
+
+
+class LocalSale(Enroll):
+    installation = s.UUIDField()
+    operator = s.UUIDField()
+    payloadVersion = s.ChoiceField(choices=[1])
+    sequence = s.IntegerField(min_value=1, max_value=100)
+    created = s.DateTimeField()
+    lines = LocalLine(many=True, min_length=1, max_length=100)
+    tender = CashTender()
+    change = Paise()
+
+
+class Issued(Outcome):
+    pairing = s.CharField(required=False)
+
+
+class SyncResult(Outcome):
+    fingerprint = s.CharField()
+    grant = s.UUIDField()
+    sequence = s.IntegerField()
+    amount = Paise()
+
+
+class FeedResult(s.Serializer):
+    evidence = s.CharField()
+    signature = s.CharField()
+
+
+class GrantState(s.Serializer):
+    grant = s.UUIDField(allow_null=True)
+    state = s.CharField()
+    version = s.IntegerField(required=False)
+    device = s.UUIDField(allow_null=True, required=False)
+    enrolled = s.DateTimeField(allow_null=True, required=False)
+    expires = s.DateTimeField(required=False)
+    lastSync = s.DateTimeField(allow_null=True, required=False)
+    manifest = s.JSONField(allow_null=True, required=False)
+    allowances = s.ListField(child=s.DictField(), required=False)
+    submissions = s.ListField(child=s.DictField(), required=False)
+    reviews = s.ListField(child=s.DictField(), required=False)
+
+
+class BalanceOption(s.Serializer):
+    balance = s.UUIDField()
+    version = s.IntegerField()
+    available = s.CharField()
+    sku = s.CharField()
+    unit = s.CharField()
+    batch = s.CharField(allow_blank=True)
+    serial = s.CharField(allow_blank=True)

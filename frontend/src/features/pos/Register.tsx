@@ -27,6 +27,8 @@ import {
   type Line,
   type Shift,
 } from '@/api/register'
+import { env } from '@/config'
+import { OfflineRegister } from './Offline'
 import { Receipt, Drawer } from './Sales'
 import { registerShortcuts } from './scanner'
 import './pos.css'
@@ -76,6 +78,9 @@ export default function Register() {
             Retry
           </Button>
         </p>
+      )}
+      {env.VITE_ENABLE_OFFLINE && current?.state === 'open' && (
+        <OfflineRegister key={'offline-' + current.id} shift={current} view={view} />
       )}
       {!shifts.data || !tills.data ? (
         !error && <p>Loading register…</p>

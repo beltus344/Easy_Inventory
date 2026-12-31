@@ -83,11 +83,16 @@ export default function Connected({ children }: { children: ReactNode }) {
     setBusy(true)
     try {
       await api.post(authPath('logout'), {})
+    } catch (e) {
+      toast.error(message(e) + ' Local access locked. Reconnect to end the server session.')
+    } finally {
       query.clear()
       useSession.getState().setUser(null)
-    } catch (e) {
-      toast.error(message(e))
-    } finally {
+      try {
+        localStorage.setItem('register-session-ended', crypto.randomUUID())
+      } catch {
+        toast.error('Browser storage unavailable. Close the other register tabs.')
+      }
       setBusy(false)
     }
   }

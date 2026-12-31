@@ -1,3 +1,4 @@
+import type { Profile, Item, Entry } from './pilot'
 import { terminalId } from './identity'
 import Dexie, { type Table } from 'dexie'
 import type { Row } from '@/types/domain'
@@ -18,7 +19,10 @@ export class InventoryDatabase extends Dexie {
   declare syncLogs: Table<SyncLog, string>
   declare terminalSettings: Table<{ id: string; value: string }, string>
   declare invoiceSequences: Table<{ id: string; value: number }, string>
-  constructor(name = 'EasyInventoryDB') {
+  declare grants: Table<Profile, string>
+  declare allowances: Table<Item, string>
+  declare journal: Table<Entry, string>
+  constructor(name = 'EasyInventoryDB', version: 2 | 3 = 3) {
     super(name)
     this.version(1).stores({
       products: 'id,sku,barcode',
@@ -57,6 +61,12 @@ export class InventoryDatabase extends Dexie {
             item.branch ||= ''
             item.warehouse ||= ''
           })
+      })
+    if (version === 3)
+      this.version(3).stores({
+        grants: 'grant,shift,operator',
+        allowances: 'allowance,grant,[grant+sku],*barcodes',
+        journal: 'id,grant,&[grant+sequence],[grant+status],next',
       })
   }
 }

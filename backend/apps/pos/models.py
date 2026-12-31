@@ -153,3 +153,88 @@ class CheckoutAttempt(Entity):
 
     def __str__(self):
         return str(self.pk)
+
+
+class OfflineGrant(Entity):
+    """One supervised browser enrollment for the lifetime of a terminal shift."""
+
+    shift = models.OneToOneField(Shift, on_delete=models.PROTECT)
+    issued = models.OneToOneField("commands.Command", on_delete=models.PROTECT, related_name="+")
+    device = models.UUIDField(null=True, unique=True)
+    enrolled_at = models.DateTimeField(null=True)
+    last_sync = models.DateTimeField(null=True)
+    revoked_at = models.DateTimeField(null=True)
+    expires = models.DateTimeField()
+    epoch = models.PositiveBigIntegerField()
+    limit_count = models.PositiveSmallIntegerField()
+    limit_paise = models.PositiveBigIntegerField()
+    version = models.PositiveBigIntegerField(default=1)
+    manifest = models.JSONField(null=True)
+    released_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(
+                    limit_count__range=(1, 100), limit_paise__range=(1, 2500000), version__gte=1
+                ),
+                name="offline_pilot_limits",
+            ),
+            models.CheckConstraint(
+                condition=Q(device=None, enrolled_at=None)
+                | Q(device__isnull=False, enrolled_at__isnull=False, enrolled_at__lt=F("expires")),
+                name="offline_pairing",
+            ),
+            models.CheckConstraint(
+                condition=Q(released_at=None) | Q(manifest__isnull=False),
+                name="offline_release_evidence",
+            ),
+        ]
+
+    def __str__(self):
+        return str(self.shift_id)
+
+
+class Allowance(Entity):
+    grant = models.ForeignKey(OfflineGrant, on_delete=models.PROTECT, related_name="allowances")
+    balance = models.ForeignKey("inventory.Balance", on_delete=models.PROTECT)
+    allocated = models.DecimalField(max_digits=20, decimal_places=6)
+    consumed = models.DecimalField(max_digits=20, decimal_places=6, default=0)
+    snapshot = models.JSONField()
+    version = models.PositiveBigIntegerField(default=1)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["grant", "balance"], name="one_offline_bucket"),
+            models.CheckConstraint(
+                condition=Q(
+                    allocated__gt=0, consumed__gte=0, consumed__lte=F("allocated"), version__gt=0
+                ),
+                name="bounded_allowance",
+            ),
+        ]
+
+    def __str__(self):
+        return str(self.pk)
+
+
+class Submission(models.Model):
+    command = models.OneToOneField("commands.Command", primary_key=True, on_delete=models.PROTECT)
+    grant = models.ForeignKey(OfflineGrant, on_delete=models.PROTECT, related_name="submissions")
+    sequence = models.PositiveIntegerField()
+    accepted = models.BooleanField()
+    fingerprint = models.CharField(max_length=64)
+    payload = models.JSONField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["grant", "sequence"],
+                condition=Q(accepted=True),
+                name="unique_accepted_sequence",
+            ),
+            models.CheckConstraint(condition=Q(sequence__gt=0), name="positive_offline_sequence"),
+        ]
+
+    def __str__(self):
+        return str(self.pk)
