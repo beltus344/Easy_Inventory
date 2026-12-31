@@ -1,10 +1,12 @@
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
-import { it, expect, beforeEach } from 'vitest'
+import { it, expect, beforeEach, vi } from 'vitest'
+import * as config from '@/config'
+import { api } from '@/api/client'
 import { db, InventoryDatabase } from '@/offline/database'
 import { claim, complete, matches, failureStatus } from '@/offline/sync/dispatch'
 import { persistSale, project } from '@/offline/repositories/sales'
-import { flush } from '@/offline/sync/send'
+import { acknowledge, flush } from '@/offline/sync/send'
 import { seed } from '@/mocks/fixtures/workspace'
 import { buildSale } from '@/features/sales/transactions'
 import { emptyCart } from '@/features/taxation/calculation'
@@ -115,4 +117,20 @@ it('requires all original tenders but allows subsequent ledger collections', asy
   expect(matches(pending!, { ...issued, payments: [...issued.payments, collected] })).toBe(true)
   expect(matches(pending!, { ...issued, payments: [] })).toBe(false)
   expect(matches({ ...pending!, payments: [] }, { ...issued, payments: [] })).toBe(false)
+})
+
+it('keeps historical mock records untouched when the app connects to Django', async () => {
+  const mode = vi.spyOn(config, 'mock', 'get').mockReturnValue(false)
+  const post = vi.spyOn(api, 'post').mockRejectedValue(new Error('Unexpected upload'))
+  try {
+    const item = await db.syncQueue.get(id)
+    expect(item).toBeDefined()
+    await flush('u0', () => {}, true)
+    await expect(acknowledge(item!)).rejects.toThrow(/Demo transactions/)
+    expect(post).not.toHaveBeenCalled()
+    expect(await db.syncQueue.get(id)).toEqual(item)
+  } finally {
+    mode.mockRestore()
+    post.mockRestore()
+  }
 })

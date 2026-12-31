@@ -20,10 +20,10 @@ from apps.billing.models import Document, DocumentLine, Snapshot
 from apps.business.models import Registration, Site, Terminal, TerminalSite
 from apps.commands.models import Command
 from apps.inventory.models import Balance, Movement
-from apps.payments.models import CashMovement, Payment, Refund
-from apps.pos.models import Shift
+from apps.payments.models import CashMovement, Payment, Refund, RefundObligation
+from apps.pos.models import CheckoutAttempt, Shift
 from apps.products.models import SKU, Price, Unit, UnitConversion
-from apps.sales.models import Sale, SaleReturn
+from apps.sales.models import ReturnItem, Sale, SaleReturn
 
 
 def send(client, path, data, status=201, *, version=None, key=None):
@@ -347,7 +347,9 @@ def test_serial_custody(browser, register):
     )
     send(browser, "pos/checkout", basket(register, sku), 400)
     send(browser, "pos/checkout", basket(register, sku, serial="0002"), 409)
-    send(browser, "pos/checkout", basket(register, sku, serial="0001"))
+    saved = send(browser, "pos/checkout", basket(register, sku, serial="0001"))
+    limit = read(browser, "sales/" + saved["resourceId"])["returnLimits"][0]
+    assert limit["allocations"][0]["serial"] == "0001" and Decimal(limit["sold"]) == 1
     send(browser, "pos/checkout", basket(register, sku, serial="0001"), 409)
 
 
@@ -597,3 +599,476 @@ def test_missing_payment_cannot_seal_sale(browser, order, monkeypatch):
         send(browser, "pos/checkout", order)
     assert not Sale.objects.exists() and not Payment.objects.exists()
     assert Balance.objects.get().quantity == 5 and not Snapshot.objects.exists()
+
+
+def acknowledge(client, register, order, command, outcome="saved", expected=200):
+    return send(
+        client,
+        "pos/resolve",
+        dict(**register, checkoutId=command, cartId=order["cartId"], outcome=outcome),
+        expected,
+    )
+
+
+def close_drawer(client, register, expected, counted="100"):
+    return send(
+        client,
+        f"shifts/{register['shift']}/close",
+        dict(context=register["context"], counted=counted),
+        expected,
+        version=Shift.objects.get().version,
+    )
+
+
+def electronic(order, method="UPI"):
+    return dict(
+        order, tenders=[dict(id=str(uuid4()), method=method, amount="400", reference="LOCAL-12")]
+    )
+
+
+def test_prepared_checkout_requires_matching_ack(browser, register, order, password):
+    reviewer, _ = secondary(browser, password)
+    payload = dict(order, payloadVersion=1)
+    send(browser, "pos/prepare", dict(payload, payloadVersion=2), 400)
+    attempt = send(browser, "pos/prepare", payload)["resourceId"]
+    send(browser, "pos/prepare", payload, 409)
+    close_drawer(browser, register, 409)
+    assert read(reviewer, "shifts")["results"][0]["checkouts"] == []
+    assert send(browser, "pos/checkout", payload, 409)["code"] == "resolve_checkout"
+    saved = send(browser, "pos/checkout", payload, key=attempt)
+    assert read(browser, "commands/" + attempt)["result"] == saved
+    assert read(browser, "shifts")["results"][0]["checkouts"] == [
+        dict(checkoutId=attempt, cartId=order["cartId"])
+    ]
+    close_drawer(browser, register, 409, "500")
+    acknowledge(reviewer, register, order, attempt, expected=403)
+    acknowledge(browser, register, dict(order, cartId=str(uuid4())), attempt, expected=404)
+    acknowledge(browser, register, order, attempt, "absent", 409)
+    acknowledge(browser, register, order, attempt)
+    acknowledge(browser, register, order, attempt, expected=409)
+    assert read(browser, "shifts")["results"][0]["checkouts"] == []
+    close_drawer(browser, register, 200, "500")
+    assert send(browser, "pos/checkout", payload, key=attempt) == saved
+    assert Sale.objects.count() == Payment.objects.count() == 1
+    assert CheckoutAttempt.objects.get().outcome == "saved"
+    with pytest.raises(IntegrityError), transaction.atomic():
+        CheckoutAttempt.objects.update(outcome="absent")
+
+
+def test_changed_checkout_payload_conflict_is_final(browser, order, register):
+    payload = dict(order, payloadVersion=1)
+    attempt = send(browser, "pos/prepare", payload)["resourceId"]
+    altered = dict(payload, tenders=[dict(payload["tenders"][0], id=str(uuid4()))])
+    result = send(browser, "pos/checkout", altered, 409, key=attempt)
+    assert result["code"] == "attempt_mismatch"
+    assert result == read(browser, "commands/" + attempt)["result"]
+    assert send(browser, "pos/checkout", payload, 409, key=attempt)["code"] == "duplicate_mismatch"
+    acknowledge(browser, register, order, attempt, "conflict")
+    assert not Sale.objects.exists() and not Payment.objects.exists()
+    assert Balance.objects.get().quantity == 5
+    close_drawer(browser, register, 200)
+
+
+def test_abandoned_checkout_fences_late_delivery(browser, order, register):
+    payload = dict(order, payloadVersion=1)
+    attempt = send(browser, "pos/prepare", payload)["resourceId"]
+    acknowledge(browser, register, order, attempt, "absent")
+    assert send(browser, "pos/checkout", payload, 409, key=attempt)["code"] == "attempt_mismatch"
+    assert not Sale.objects.exists()
+    close_drawer(browser, register, 200)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_race_checkout_against_abandon(browser, order, register):
+    other = Browser()
+    other.cookies = browser.cookies.copy()
+    payload = dict(order, payloadVersion=1)
+    attempt = send(browser, "pos/prepare", payload)["resourceId"]
+    results = race(
+        lambda: send(browser, "pos/checkout", payload, None, key=attempt),
+        lambda: acknowledge(other, register, order, attempt, "absent", None),
+    )
+    assert results in ([201, 409], [409, 200])
+    if results[0] == 201:
+        close_drawer(browser, register, 409, "500")
+        acknowledge(browser, register, order, attempt)
+    assert Sale.objects.count() == Payment.objects.count() == int(results[0] == 201)
+    assert Balance.objects.get().quantity == 5 - Sale.objects.count()
+
+
+@pytest.mark.parametrize("method", ["UPI", "Card"])
+def test_authorized_handover_remains_outstanding(browser, register, order, password, method):
+    reviewer, user = secondary(browser, password)
+    sale = send(browser, "pos/checkout", electronic(order, method))
+    acknowledge(browser, register, order, sale["commandId"])
+    reason = dict(**register, reason="Return reviewed")
+    pk = send(browser, "returns", dict(**reason, sale=sale["resourceId"]))["resourceId"]
+    path = f"returns/{pk}/handover"
+    send(reviewer, path, reason, 409, version=1)
+    close_drawer(browser, register, 409)
+    assert RefundObligation.objects.get().state == "pending"
+    send(reviewer, f"returns/{pk}/approve", reason, 200, version=1)
+    assert RefundObligation.objects.get().state == "approved"
+    close_drawer(browser, register, 409)
+    send(browser, path, reason, 403, version=2)
+    send(reviewer, path, dict(reason, reason=""), 400, version=2)
+    send(reviewer, path, reason, 412, version=1)
+    key = uuid4()
+    result = send(reviewer, path, reason, 200, version=2, key=key)
+    send(reviewer, path, reason, 409, version=2)
+    close_drawer(browser, register, 200)
+    assert send(reviewer, path, reason, 200, version=2, key=key) == result
+    row = read(reviewer, "returns", {"state": "unsettled"})["results"][0]
+    entry = row["obligations"][0]
+    assert not row["transferable"] and row["originalShift"] == register["shift"]
+    assert entry["method"] == method and entry["original"] == str(Payment.objects.get().pk)
+    assert entry["acceptedBy"] == str(user.pk) and entry["acceptedAt"]
+    assert entry["state"] == "approved" and entry["settlement"] is None
+    assert (
+        entry["paymentStatus"] == "unverified"
+        and entry["settlementStatus"] == "awaiting_external_settlement"
+    )
+    assert entry["acceptedName"] == user.display_name and row["reviewedBy"] == str(user.pk)
+    payment = read(browser, "payments")["results"][0]
+    assert (payment["reserved"], payment["refunded"], payment["remaining"]) == ("400", "0", "0")
+    assert Shift.objects.get().expected == 100 and CashMovement.objects.count() == 1
+    assert not Refund.objects.exists() and not Journal.objects.exists()
+    with pytest.raises(IntegrityError), transaction.atomic():
+        RefundObligation.objects.update(handover_id=None)
+
+
+def test_no_mixed_tender_handover(browser, register, order, password):
+    reviewer, _ = secondary(browser, password)
+    first = electronic(order)["tenders"][0]
+    tenders = [
+        dict(first, amount="200"),
+        dict(first, amount="200", reference="LOCAL-13", method="Card", id=str(uuid4())),
+    ]
+    sale = send(browser, "pos/checkout", dict(order, tenders=tenders))
+    acknowledge(browser, register, order, sale["commandId"])
+    reason = dict(**register, reason="Check both tenders")
+    pk = send(browser, "returns", dict(**reason, sale=sale["resourceId"]))["resourceId"]
+    send(reviewer, f"returns/{pk}/approve", reason, 200, version=1)
+    send(reviewer, f"returns/{pk}/handover", reason, 409, version=2)
+    assert RefundObligation.objects.filter(state="approved").count() == 2
+    row = read(reviewer, "returns")["results"][0]
+    assert {entry["settlementStatus"] for entry in row["obligations"]} == {"mixed_blocked"}
+    assert {entry["original"] for entry in row["obligations"]} == {p["id"] for p in tenders}
+    assert all(
+        p["remaining"] == "0" and p["refunded"] == "0" for p in read(browser, "payments")["results"]
+    )
+    assert "split payment" in close_drawer(browser, register, 409)["detail"]
+
+
+def test_full_return_limits_and_release_on_decline(browser, register, order, password):
+    reviewer, _ = secondary(browser, password)
+    sale = send(browser, "pos/checkout", order)
+    path = "sales/" + sale["resourceId"]
+    item = read(browser, path)["returnLimits"][0]
+    assert Decimal(item["sold"]) == Decimal(item["remaining"]) == 1
+    reason = dict(**register, reason="Review")
+    values = dict(**reason, sale=sale["resourceId"])
+    line = dict(line=item["line"], quantity="1")
+    for items, code in [
+        ([line, line], "return_lines"),
+        ([dict(line, line=str(uuid4()))], "return_lines"),
+        ([dict(line, quantity="1.000001")], "return_limit"),
+        ([dict(line, quantity="0.5")], "partial_blocked"),
+    ]:
+        assert send(browser, "returns", dict(values, items=items), 409)["code"] == code
+    assert not RefundObligation.objects.exists()
+    pk = send(browser, "returns", dict(values, items=[line]))["resourceId"]
+    assert Decimal(read(browser, path)["returnLimits"][0]["remaining"]) == 0
+    send(reviewer, f"returns/{pk}/decline", reason, 200, version=1)
+    assert Decimal(read(browser, path)["returnLimits"][0]["remaining"]) == 1
+    assert RefundObligation.objects.get().state == "cancelled"
+    pk = send(browser, "returns", values)["resourceId"]
+    send(reviewer, f"returns/{pk}/approve", reason, 200, version=1)
+    assert Decimal(read(browser, path)["returnLimits"][0]["remaining"]) == 0
+    settled = RefundObligation.objects.get(state="settled")
+    assert settled.amount == settled.settlement.amount == 400
+    with pytest.raises(IntegrityError), transaction.atomic():
+        RefundObligation.objects.filter(pk=settled.pk).update(amount=401)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        ReturnItem.objects.update(quantity=2)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_return_request_and_refund_races(browser, register, order, password):
+    reviewer, _ = secondary(browser, password)
+    peer = Browser()
+    peer.cookies = browser.cookies.copy()
+    sale = send(browser, "pos/checkout", order)
+    reason = dict(**register, reason="Verify once")
+    values = dict(**reason, sale=sale["resourceId"])
+    assert sorted(
+        race(
+            lambda: send(browser, "returns", values, None),
+            lambda: send(peer, "returns", values, None),
+        )
+    ) == [201, 409]
+    peer.cookies = reviewer.cookies.copy()
+    path = f"returns/{SaleReturn.objects.get().pk}/approve"
+    assert sorted(
+        race(
+            lambda: send(reviewer, path, reason, None, version=1),
+            lambda: send(peer, path, reason, None, version=1),
+        )
+    ) == [200, 412]
+    assert Refund.objects.get().amount == RefundObligation.objects.get().amount == 400
+    assert CashMovement.objects.filter(kind="refund").get().delta == -400
+    assert Movement.objects.get(kind="sale_return").delta == ReturnItem.objects.get().quantity == 1
+
+
+def test_register_backfill(browser, password, order, register):
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    reviewer, _ = secondary(browser, password)
+    reason = dict(**register, reason="Inspect original")
+    for payload in (order, electronic(dict(order, cartId=str(uuid4())))):
+        sale = send(browser, "pos/checkout", payload)
+        pk = send(browser, "returns", dict(**reason, sale=sale["resourceId"]))["resourceId"]
+        send(reviewer, f"returns/{pk}/approve", reason, 200, version=1)
+    # Roll back only the new columns and tables inside this disposable test transaction.
+    with connection.cursor() as cursor:
+        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        executor = MigrationExecutor(connection)
+        executor.migrate(
+            [("sales", "0001_initial"), ("payments", "0004_seal_register"), ("pos", "0001_initial")]
+        )
+        assert len(connection.introspection.table_names()) == 73
+        executor = MigrationExecutor(connection)
+        models = executor.migrate(executor.loader.graph.leaf_nodes()).apps
+        entries = models.get_model("payments", "RefundObligation").objects
+        assert entries.get(state="settled").settlement.amount == 400
+        assert entries.get(state="approved").handover_id is None
+        assert models.get_model("sales", "ReturnItem").objects.filter(quantity=1).count() == 2
+        assert models.get_model("pos", "CheckoutAttempt").objects.count() == 0
+
+
+def test_other_drawer_cannot_consume_a_prepared_key(browser, order, password):
+    site = Site.objects.get(warehouse=None)
+    other, staff = secondary(browser, password, "Cashier")
+    terminal = Terminal.objects.create(branch=site.branch, name="Next", code="NEXT")
+    TerminalSite.objects.create(branch=site.branch, site=site, terminal=terminal)
+    other_shift = start(other, site, terminal, staff)
+    payload = dict(order, payloadVersion=1)
+    key = send(browser, "pos/prepare", payload)["resourceId"]
+    send(other, "pos/checkout", {**payload, **other_shift}, 403, key=key)
+    assert not Command.objects.filter(pk=key).exists()
+    send(browser, "pos/checkout", payload, key=key)
+    assert str(Sale.objects.get().pk) == order["cartId"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_close_racing_handover_requires_fresh_count(browser, order, register, password):
+    reviewer, _ = secondary(browser, password)
+    sale = send(browser, "pos/checkout", electronic(order))
+    acknowledge(browser, register, order, sale["commandId"])
+    request = dict(**register, reason="Approved return")
+    pk = send(browser, "returns", dict(**request, sale=sale["resourceId"]))["resourceId"]
+    send(reviewer, f"returns/{pk}/approve", request, 200, version=1)
+    version = Shift.objects.get().version
+    outcomes = race(
+        lambda: send(reviewer, f"returns/{pk}/handover", request, None, version=2),
+        lambda: send(
+            browser,
+            f"shifts/{register['shift']}/close",
+            dict(context=register["context"], counted="100"),
+            None,
+            version=version,
+        ),
+    )
+    assert outcomes in ([200, 409], [200, 412])
+    assert Shift.objects.get().state == "open"
+    close_drawer(browser, register, 200)
+    assert RefundObligation.objects.get().state == "approved"
+    assert CashMovement.objects.count() == 1
+
+
+def test_checkout_survives_logout_and_revocation(browser, password, owner, register, order):
+    payload = dict(order, payloadVersion=1)
+    attempt = send(browser, "pos/prepare", payload)["resourceId"]
+    saved = send(browser, "pos/checkout", payload, key=attempt)
+    assert browser.auth("logout").status_code == 200
+    assert browser.get(f"/api/v2/commands/{attempt}/").status_code == 401
+    assert CheckoutAttempt.objects.get().resolution_id is None
+    assert browser.auth("login", email=owner.email, password=password).status_code == 200
+    access = TerminalAccess.objects.get(user=owner)
+    terminal_id = access.terminal_id
+    access.delete()
+    send(browser, "pos/checkout", payload, 403, key=attempt)
+    assert browser.get(f"/api/v2/commands/{attempt}/").status_code == 403
+    acknowledge(browser, register, order, attempt, expected=403)
+    assert CheckoutAttempt.objects.get().resolution_id is None
+    TerminalAccess.objects.create(user=owner, terminal_id=terminal_id)
+    assert read(browser, "commands/" + attempt)["result"] == saved
+    assert send(browser, "pos/checkout", payload, key=attempt) == saved
+    acknowledge(browser, register, order, attempt)
+    assert Sale.objects.count() == Payment.objects.count() == Snapshot.objects.count() == 1
+    assert Movement.objects.filter(kind="sale").get().delta == -1
+
+
+def test_prepared_key_cannot_be_consumed_by_an_unrelated_command(browser, register, order):
+    payload = dict(order, payloadVersion=1)
+    key = send(browser, "pos/prepare", payload)["resourceId"]
+    send(
+        browser,
+        f"shifts/{register['shift']}/movements",
+        dict(
+            context=register["context"],
+            amount="500",
+            direction="in",
+            kind="cash",
+            reason="Unrelated deposit",
+        ),
+        400,
+        key=key,
+    )
+    assert not Command.objects.filter(pk=key).exists()
+    assert CashMovement.objects.get().kind == "opening"
+    send(browser, "pos/checkout", payload, key=key)
+    acknowledge(browser, register, order, key)
+    close_drawer(browser, register, 200, "500")
+
+
+def test_expired_return_cannot_restock_at_approval(browser, register, password, monkeypatch):
+    reviewer, _ = secondary(browser, password)
+    sku = product(browser, tracking="batch", expiryTracking=True)
+    site = Site.objects.get(warehouse=None)
+    today = timezone.localdate()
+    post(
+        browser,
+        site,
+        "inventory/adjustments",
+        **opening(sku, "1"),
+        batch="Lot-7",
+        expiry=today.isoformat(),
+    )
+    sale = send(browser, "pos/checkout", basket(register, sku))
+    path = "sales/" + sale["resourceId"]
+    receipt = read(browser, path)
+    split = receipt["returnLimits"][0]["allocations"][0]
+    assert (
+        split["expiry"] == today.isoformat()
+        and split["batch"] == "Lot-7"
+        and Decimal(split["quantity"]) == 1
+    )
+    decision = dict(**register, reason="Inspect at original site")
+    values = dict(**decision, sale=sale["resourceId"])
+    pk = send(browser, "returns", dict(**values, condition="sellable"))["resourceId"]
+    monkeypatch.setattr(timezone, "localdate", lambda: today + timedelta(days=1))
+    assert send(reviewer, f"returns/{pk}/approve", decision, 409, version=1)["code"] == "expired"
+    assert not Refund.objects.exists() and not Movement.objects.filter(kind="sale_return").exists()
+    send(reviewer, f"returns/{pk}/decline", decision, 200, version=1)
+    pk = send(browser, "returns", dict(**values, condition="damaged"))["resourceId"]
+    send(reviewer, f"returns/{pk}/approve", decision, 200, version=1)
+    assert Balance.objects.get(condition="damaged").quantity == 1
+    assert Balance.objects.get(condition="sellable").quantity == 0
+    assert read(browser, path)["snapshot"] == receipt["snapshot"]
+
+
+def test_return_and_payment_capacity_follow_independent_decision(
+    browser, order, register, password
+):
+    reviewer, user = secondary(browser, password)
+    sale = send(browser, "pos/checkout", order)
+    acknowledge(browser, register, order, sale["commandId"])
+    path = "sales/" + sale["resourceId"]
+    reason = dict(**register, reason="Review")
+
+    def capacity(pending, returned, reserved, refunded):
+        item = read(browser, path)["returnLimits"][0]
+        assert Decimal(item["pending"]) == pending and Decimal(item["returned"]) == returned
+        assert Decimal(item["remaining"]) == 1 - pending - returned
+        p = read(browser, "payments")["results"][0]
+        assert int(p["reserved"]) == reserved and int(p["refunded"]) == refunded
+        assert int(p["remaining"]) == 400 - reserved - refunded
+
+    capacity(0, 0, 0, 0)
+    for action in ("decline", "approve"):
+        pk = send(browser, "returns", dict(**reason, sale=sale["resourceId"]))["resourceId"]
+        capacity(1, 0, 400, 0)
+        assert "pending returns" in close_drawer(browser, register, 409, "500")["detail"]
+        pending = read(browser, "returns", {"state": "pending"})["results"][0]
+        assert (
+            pending["reviewedBy"] is None
+            and pending["obligations"][0]["settlementStatus"] == "awaiting_approval"
+        )
+        send(reviewer, f"returns/{pk}/{action}", reason, 200, version=1)
+        if action == "decline":
+            capacity(0, 0, 0, 0)
+    capacity(0, 1, 0, 400)
+    row = read(browser, "returns", {"state": "refunded"})["results"][0]
+    assert row["reviewedBy"] == str(user.pk) and row["reviewedAt"]
+    assert row["obligations"][0]["settlementStatus"] == "cash_settled"
+    assert row["items"][0]["condition"] == "quarantined" and row["items"][0]["sku"] == "POS01"
+    close_drawer(browser, register, 200)
+    assert CashMovement.objects.filter(kind="opening").get().delta == 100
+
+
+def test_mock_envelope_cannot_post_to_connected_register(browser, order, register, password):
+    demo = Browser()
+    assert demo.auth("login", email="cashier@easy.test", password=password).status_code == 401
+    mock = dict(
+        id=order["cartId"],
+        operator="u6",
+        terminal="mock-till",
+        installation="business",
+        sale=dict(id=order["cartId"], location="b1"),
+        payments=order["tenders"],
+    )
+    assert browser.send("v1/sync", mock).status_code == 404
+    for action in ["prepare", "checkout"]:
+        send(browser, "pos/" + action, dict(**register, **mock), 400)
+    assert not CheckoutAttempt.objects.exists() and not Payment.objects.exists()
+    assert not Sale.objects.exists() and not Snapshot.objects.exists()
+    assert Balance.objects.get().quantity == 5
+
+
+def test_return_requires_original_site_and_never_reopens_original_drawer(
+    browser, order, register, password
+):
+    reviewer, _ = secondary(browser, password)
+    result = send(browser, "pos/checkout", electronic(order))
+    acknowledge(browser, register, order, result["commandId"])
+    close_drawer(browser, register, 200)
+    historical = Shift.objects.values().get()
+
+    def open_at(context):
+        return send(browser, "shifts/open", dict(context=context, opening="200"))["resourceId"]
+
+    def close_at(shift_id, context):
+        shift = Shift.objects.get(pk=shift_id)
+        send(
+            browser,
+            f"shifts/{shift_id}/close",
+            dict(context=context, counted="200"),
+            200,
+            version=shift.version,
+        )
+
+    original = register["context"]
+    other = dict(original, site=str(Site.objects.get(warehouse__isnull=False).pk))
+    warehouse_shift = open_at(other)
+    send(
+        browser,
+        "returns",
+        dict(
+            context=other, shift=warehouse_shift, sale=result["resourceId"], reason="Wrong location"
+        ),
+        404,
+    )
+    assert not SaleReturn.objects.exists() and not RefundObligation.objects.exists()
+    close_at(warehouse_shift, other)
+    later = open_at(original)
+    reason = dict(context=original, shift=later, reason="Follow up")
+    pk = send(browser, "returns", dict(**reason, sale=result["resourceId"]))["resourceId"]
+    send(reviewer, f"returns/{pk}/approve", reason, 200, version=1)
+    send(reviewer, f"returns/{pk}/handover", reason, 200, version=2)
+    close_at(later, original)
+    row = read(reviewer, "returns", {"state": "unsettled"})["results"][0]
+    assert row["originalShift"] == register["shift"] and row["shift"] == later
+    assert Shift.objects.values().get(pk=register["shift"]) == historical
+    assert not CashMovement.objects.exclude(kind="opening").exists()

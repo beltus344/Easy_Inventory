@@ -62,11 +62,17 @@ assert PurchaseReturn.objects.get().state=="returned"
 assert InvoiceMatch.objects.get().matched
 assert Receipt.objects.count()==2
 from apps.sales.models import Sale,SaleReturn
-from apps.pos.models import Shift
-from apps.payments.models import Refund
-assert Sale.objects.get().document.snapshot.body["total"]=="2750"
-assert SaleReturn.objects.get().state=="refunded" and Refund.objects.get().amount==2750
-assert Shift.objects.get().state=="closed" and Shift.objects.get().expected==10000
+from apps.pos.models import Shift,CheckoutAttempt
+from apps.payments.models import Refund,RefundObligation,Payment
+assert Sale.objects.count()==SaleReturn.objects.count()==Payment.objects.count()==2
+assert Sale.objects.get(status="paid").document.snapshot.body["total"]=="2750"
+assert SaleReturn.objects.get(sale__status="paid").state=="refunded" and Refund.objects.get().amount==2750
+assert Shift.objects.count()==Shift.objects.filter(state="closed",expected=10000,counted=10000).count()==2
+assert CheckoutAttempt.objects.filter(outcome="saved",resolution__isnull=False).count()==2
+entry=RefundObligation.objects.get(state="approved")
+assert entry.handover.actor_id!=entry.request.shift.operator_id
+assert entry.original.method=="UPI" and entry.original.status=="unverified"
+assert entry.amount==2750 and entry.request.state=="unsettled" and entry.settlement_id is None
 """,
         ],
         cwd=frontend.parent / "backend",

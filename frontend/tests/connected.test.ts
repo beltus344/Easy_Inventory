@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { quantityInput, quantityText } from '@/api/stock'
+import { readCheckout } from '@/api/register'
 import { asPaise, rupees } from '@/api/finance'
 import { stockEntry } from '@/features/inventory/StockLines'
 import { sessionUser } from '@/api/contracts'
@@ -125,4 +126,42 @@ it('isolates transfer quantities and conversion units by source balance', () => 
   expect(stockEntry(next, form, false)).toEqual({ source: 'b', quantity: '5', expectedVersion: 3 })
   form.set('bquantity', '12.0000001')
   expect(() => stockEntry(next, form, false)).toThrow()
+})
+
+it('requires a saved checkout acknowledgment for the exact command and cart', () => {
+  const cartId = crypto.randomUUID(),
+    checkoutId = crypto.randomUUID()
+  const expected = { cartId, checkoutId }
+  const status = {
+    id: checkoutId,
+    operation: 'pos.checkout',
+    state: 'saved',
+    result: { commandId: checkoutId, resourceId: cartId, status: 'saved' },
+  }
+  expect(readCheckout(status, expected).state).toBe('saved')
+  for (const change of [
+    { id: crypto.randomUUID() },
+    { operation: 'pos.prepare' },
+    { state: 'conflict' },
+    { result: { ...status.result, commandId: crypto.randomUUID() } },
+    { result: { ...status.result, resourceId: crypto.randomUUID() } },
+    { result: { ...status.result, status: 'pending' } },
+  ])
+    expect(() => readCheckout({ ...status, ...change }, expected)).toThrow()
+})
+
+it('accepts only an identified conflict without a saved receipt', () => {
+  const cartId = crypto.randomUUID(),
+    checkoutId = crypto.randomUUID()
+  const expected = { cartId, checkoutId }
+  const status = {
+    id: checkoutId,
+    operation: 'pos.checkout',
+    state: 'conflict',
+    result: { commandId: checkoutId, detail: 'Stale price' },
+  }
+  expect(readCheckout(status, expected)).toEqual({ state: 'conflict', detail: 'Stale price' })
+  expect(() =>
+    readCheckout({ ...status, result: { ...status.result, resourceId: cartId } }, expected),
+  ).toThrow()
 })
