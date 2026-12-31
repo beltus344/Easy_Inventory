@@ -56,6 +56,7 @@ class Document(Entity):
             ),
             models.CheckConstraint(
                 condition=Q(tax=None, taxable=None, total=None)
+                | Q(state="internal", taxable=0, tax=0)
                 | Q(
                     tax__isnull=False,
                     taxable__isnull=False,
@@ -75,10 +76,27 @@ class Document(Entity):
                         finalized_at__isnull=False,
                     )
                     & ~Q(number="")
+                )
+                | Q(
+                    state="internal",
+                    kind="receipt",
+                    series=None,
+                    sequence=None,
+                    number="",
+                    finalized_at__isnull=False,
+                    total__isnull=False,
+                    tax=0,
+                    discount=0,
+                    total=F("gross"),
+                    taxable=0,
+                    taxable__isnull=False,
+                    tax__isnull=False,
                 ),
                 name="document_number_state",
             ),
-            models.CheckConstraint(condition=Q(state="draft"), name="document_issue_disabled"),
+            models.CheckConstraint(
+                condition=Q(state__in=["draft", "internal"]), name="document_issue_disabled"
+            ),
         ]
 
     def __str__(self):

@@ -95,6 +95,7 @@ class SKU(Master):
     tracking = models.CharField(max_length=8, default="none")
     expiry_tracking = models.BooleanField(default=False)
     weighted = models.BooleanField(default=False)
+    non_taxable = models.BooleanField(default=False)
     pack_size = models.DecimalField(max_digits=20, decimal_places=6, default=1)
     min_qty = models.DecimalField(max_digits=20, decimal_places=6, default=0)
     reorder_qty = models.DecimalField(max_digits=20, decimal_places=6, default=0)

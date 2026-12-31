@@ -37,7 +37,12 @@ def authorize(user, required, context):
         ):
             raise PermissionDenied()
     if terminal and (
-        "terminal_context" not in grants
+        "terminal_context" not in required
+        or "terminal_context" not in grants
+        or (
+            "pos_use" in required
+            and not user.terminalaccess_set.filter(terminal_id=terminal).exists()
+        )
         or not TerminalSite.objects.filter(
             branch_id=branch,
             site_id=site,

@@ -259,6 +259,10 @@ def _seal_estimate(document_id, series_id):
     doc.state = "finalized"
     doc.save()
     body = snapshot_body(doc)
+    return save_snapshot(doc, body)
+
+
+def save_snapshot(doc, body):
     encoded = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
     return Snapshot.objects.create(
         document=doc, body=body, content_hash=hashlib.sha256(encoded).hexdigest()

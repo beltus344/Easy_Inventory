@@ -129,8 +129,26 @@ def test_catalog_migrations(upgrade):
                 submitted_id=submission("stock.count").pk,
             )
             executor = MigrationExecutor(connection)
+        baseline = [
+            *drafts,
+            ("inventory", "0005_document_guards"),
+            ("accounts", "0008_stock_grants"),
+        ]
+        baseline.remove(("accounts", "0006_finance_grants"))
+        baseline.remove(("commands", "0001_initial"))
+        if upgrade:
+            executor.migrate(baseline)
+            assert len(connection.introspection.table_names()) == 61
+            executor = MigrationExecutor(connection)
         apps = executor.migrate(executor.loader.graph.leaf_nodes()).apps
-        assert len(connection.introspection.table_names()) == 61
+        assert len(connection.introspection.table_names()) == 73
+        assert (
+            apps.get_model("auth", "Group")
+            .objects.get(name="Cashier")
+            .permissions.filter(codename="pos_checkout")
+            .exists()
+        )
+        assert not apps.get_model("products", "SKU").objects.filter(non_taxable=True).exists()
         if upgrade:
             upgraded = apps.get_model("inventory", "Transfer").objects.get(pk=legacy.pk)
             assert (
@@ -161,6 +179,9 @@ def test_catalog_migrations(upgrade):
             )
             for app, model in [("customers", "Customer"), ("suppliers", "Supplier")]:
                 assert apps.get_model(app, model).objects.get().party_id == party.pk
+            executor = MigrationExecutor(connection)
+            executor.migrate([*baseline, ("payments", None), ("sales", None), ("pos", None)])
+            assert len(connection.introspection.table_names()) == 61
             executor = MigrationExecutor(connection)
             executor.migrate([*drafts, ("inventory", None), ("purchases", None)])
             assert len(connection.introspection.table_names()) == 47

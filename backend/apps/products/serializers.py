@@ -127,6 +127,7 @@ class ProductInput(CommandInput):
     min = ExactDecimal(max_digits=20, decimal_places=6, required=False)
     reorder = ExactDecimal(max_digits=20, decimal_places=6, required=False)
     packSize = ExactDecimal(max_digits=20, decimal_places=6, required=False)
+    nonTaxable = serializers.BooleanField(required=False)
     weighted = serializers.BooleanField(required=False)
     tracking = serializers.ChoiceField(choices=["none", "batch", "serial", "both"], required=False)
     expiryTracking = serializers.BooleanField(required=False)
@@ -164,6 +165,7 @@ class ProductDetail(serializers.ModelSerializer):
     min = serializers.DecimalField(source="min_qty", max_digits=20, decimal_places=6)
     reorder = serializers.DecimalField(source="reorder_qty", max_digits=20, decimal_places=6)
     packSize = serializers.DecimalField(source="pack_size", max_digits=20, decimal_places=6)
+    nonTaxable = serializers.BooleanField(source="non_taxable")
     expiryTracking = serializers.BooleanField(source="expiry_tracking")
 
     def to_representation(self, instance):
@@ -204,6 +206,7 @@ class ProductDetail(serializers.ModelSerializer):
             "reorder",
             "packSize",
             "tracking",
+            "nonTaxable",
             "weighted",
             "expiryTracking",
             "active",

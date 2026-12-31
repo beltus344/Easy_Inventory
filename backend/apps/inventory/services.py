@@ -19,6 +19,7 @@ LIMIT = Decimal("99999999999999.999999")
 
 def ensure_retirable(sku):
     from apps.purchases.models import OrderLine, ReturnLine
+    from apps.sales.models import ReturnItem
 
     if (
         Balance.objects.filter(sku=sku, quantity__gt=0).exclude(condition="written_off").exists()
@@ -26,6 +27,7 @@ def ensure_retirable(sku):
         or Transfer.objects.filter(
             source__sku=sku, state__in=["pending", "approved", "dispatched"]
         ).exists()
+        or ReturnItem.objects.filter(original__sku=sku, request__state="pending").exists()
         or ReturnLine.objects.filter(source__sku=sku, request__state="pending").exists()
         or OrderLine.objects.filter(
             sku=sku, order__state__in=["pending", "approved", "partial"]
@@ -55,11 +57,14 @@ def base_quantity(sku, amount, unit=None):
     if serial and amount % 1:
         raise ValidationError("Serialized products require whole quantities.")
     if unit and unit != sku.base_unit.code:
-        conversion = (
-            sku.conversions.select_related("unit")
-            .filter(unit__code=unit, unit__active=True, valid_to=None)
-            .first()
-        )
+        if hasattr(sku, "active_conversions"):
+            conversion = next((c for c in sku.active_conversions if c.unit.code == unit), None)
+        else:
+            conversion = (
+                sku.conversions.select_related("unit")
+                .filter(unit__code=unit, unit__active=True, valid_to=None)
+                .first()
+            )
         if not conversion or amount * 10**conversion.unit.scale % 1:
             raise ValidationError("Invalid conversion or unit precision.")
         # Integer millionths keep large ratios exact even outside Decimal's default precision.

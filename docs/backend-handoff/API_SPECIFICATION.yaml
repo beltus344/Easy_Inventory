@@ -1,10 +1,10 @@
 openapi: 3.0.3
 info:
   title: Easy Inventory API
-  version: 0.14.4b
+  version: 0.14.5
   description: >-
-    Django implements only operations marked x-implementation django-14.1, django-14.2, django-14.3, django-14.4 or django-14.4b.
-    The MSW status preserves development compatibility. Foundation, Master, Finance and Stock schemas describe Django.
+    Django implements only operations marked x-implementation django-14.1, django-14.2, django-14.3, django-14.4, django-14.4b or django-14.5.
+    The MSW status preserves development compatibility. Foundation, Master, Finance, Stock and Register schemas describe Django.
     Other operations remain simulations or proposals. Start with GET /v1/auth/csrf/ to set
     csrftoken, send X-CSRFToken on all unsafe requests and read the cookie again after login.
     The sessionid cookie is HttpOnly. Responses include X-Request-ID and are not cacheable.
@@ -16,13 +16,18 @@ info:
     Price amounts are INR paise. Quantities are fixed-point strings with up to six decimal places.
     Finance writes use the same CSRF and command headers. PUT replaces a complete draft or template using If-Match.
     Only saved drafts and configuration are supported. No authoritative tax, posting, reversal or issue operation is available.
-    Period ends are exclusive. Document totals and taxes stay null. Number series are inactive.
+    Period ends are exclusive. Draft totals and taxes stay null. Number series are inactive.
     Inventory and purchase commands require site context, CSRF and matching command UUIDs.
     Decisions, dispatch and receiving require If-Match. Quantities refer to base units unless stated.
     Inventory records physical quantities only. No valuation or supplier liability is recognized.
     Submit 1 to 100 distinct lines for counts and transfers. The first line ID identifies the document.
     Legacy single-line requests remain valid. Approval uses base quantities. Deliveries can include a subset of lines.
     Invoice matches compare one supplier draft revision to one receipt. Returns use original receipt line IDs.
+    Connected registers operate locally only. Require assigned terminal and branch/site context.
+    Quote is read-only. All other register writes use a matching idempotency UUID and CSRF.
+    Checkout requires full settlement of explicitly non-taxable INR lines at current retail prices.
+    UUID receipts have no statutory number. Manual electronic references remain unverified.
+    Credit, outstanding collections, reversals, gateway refunds, tax issuance and journals remain blocked.
 servers:
   - url: /api
 security:
@@ -1091,52 +1096,6 @@ paths:
         default:
           $ref: '#/components/responses/Error'
       operationId: postV2AttendanceDevices
-  /v2/returns/:
-    get:
-      x-status: proposed
-      summary: GET /v2/returns/
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Sort'
-        - $ref: '#/components/parameters/Search'
-        - $ref: '#/components/parameters/Location'
-        - $ref: '#/components/parameters/From'
-        - $ref: '#/components/parameters/To'
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Status'
-        - $ref: '#/components/parameters/Branch'
-        - $ref: '#/components/parameters/Warehouse'
-      responses:
-        '200':
-          $ref: '#/components/responses/ReturnPage'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: getV2Returns
-    post:
-      x-status: proposed
-      summary: POST /v2/returns/
-      parameters:
-        - $ref: '#/components/parameters/Csrf'
-        - $ref: '#/components/parameters/Idempotency'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-                - $ref: '#/components/schemas/Command'
-                - $ref: '#/components/schemas/Return'
-      responses:
-        '200':
-          $ref: '#/components/responses/Outcome'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: postV2Returns
   /v2/roles/:
     get:
       operationId: v2_roles_list
@@ -1209,78 +1168,6 @@ paths:
       x-implementation: django-14.1
       x-status: implemented
       summary: List the operator’s resolved account permissions for access management.
-  /v2/shifts/:
-    get:
-      x-status: proposed
-      summary: GET /v2/shifts/
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Sort'
-        - $ref: '#/components/parameters/Search'
-        - $ref: '#/components/parameters/Location'
-        - $ref: '#/components/parameters/From'
-        - $ref: '#/components/parameters/To'
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Status'
-        - $ref: '#/components/parameters/Branch'
-        - $ref: '#/components/parameters/Warehouse'
-      responses:
-        '200':
-          $ref: '#/components/responses/ShiftPage'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: getV2Shifts
-  /v2/payments/:
-    get:
-      x-status: proposed
-      summary: GET /v2/payments/
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Sort'
-        - $ref: '#/components/parameters/Search'
-        - $ref: '#/components/parameters/Location'
-        - $ref: '#/components/parameters/From'
-        - $ref: '#/components/parameters/To'
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Status'
-        - $ref: '#/components/parameters/Branch'
-        - $ref: '#/components/parameters/Warehouse'
-      responses:
-        '200':
-          $ref: '#/components/responses/LedgerPaymentPage'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: getV2Payments
-  /v2/sales/:
-    get:
-      x-status: proposed
-      summary: GET /v2/sales/
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Sort'
-        - $ref: '#/components/parameters/Search'
-        - $ref: '#/components/parameters/Location'
-        - $ref: '#/components/parameters/From'
-        - $ref: '#/components/parameters/To'
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Status'
-        - $ref: '#/components/parameters/Branch'
-        - $ref: '#/components/parameters/Warehouse'
-      responses:
-        '200':
-          $ref: '#/components/responses/SalePage'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: getV2Sales
   /v2/invoices/:
     get:
       x-status: proposed
@@ -1718,112 +1605,9 @@ paths:
         default:
           $ref: '#/components/responses/Error'
       operationId: postV2PurchasesIdReturn
-  /v2/pos/checkout/:
-    post:
-      x-status: proposed
-      summary: POST /v2/pos/checkout/
-      parameters:
-        - $ref: '#/components/parameters/Csrf'
-        - $ref: '#/components/parameters/Idempotency'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-                - $ref: '#/components/schemas/Command'
-                - $ref: '#/components/schemas/Checkout'
-      responses:
-        '200':
-          $ref: '#/components/responses/Outcome'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: postV2PosCheckout
-  /v2/shifts/open/:
-    post:
-      x-status: proposed
-      summary: POST /v2/shifts/open/
-      parameters:
-        - $ref: '#/components/parameters/Csrf'
-        - $ref: '#/components/parameters/Idempotency'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-                - $ref: '#/components/schemas/Command'
-                - $ref: '#/components/schemas/OpenShift'
-      responses:
-        '200':
-          $ref: '#/components/responses/Outcome'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: postV2ShiftsOpen
-  /v2/shifts/{id}/movements/:
-    post:
-      x-status: proposed
-      summary: POST /v2/shifts/{id}/movements/
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-            minLength: 1
-        - $ref: '#/components/parameters/Csrf'
-        - $ref: '#/components/parameters/Idempotency'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-                - $ref: '#/components/schemas/Command'
-                - $ref: '#/components/schemas/CashEvent'
-      responses:
-        '200':
-          $ref: '#/components/responses/Outcome'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: postV2ShiftsIdMovements
-  /v2/shifts/{id}/close/:
-    post:
-      x-status: proposed
-      summary: POST /v2/shifts/{id}/close/
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-            minLength: 1
-        - $ref: '#/components/parameters/Csrf'
-        - $ref: '#/components/parameters/Idempotency'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-                - $ref: '#/components/schemas/Command'
-                - $ref: '#/components/schemas/CloseShift'
-      responses:
-        '200':
-          $ref: '#/components/responses/Outcome'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        default:
-          $ref: '#/components/responses/Error'
-      operationId: postV2ShiftsIdClose
   /v2/payments/collect/:
     post:
+      x-policy-blocked: true
       x-status: proposed
       summary: POST /v2/payments/collect/
       parameters:
@@ -1847,6 +1631,7 @@ paths:
       operationId: postV2PaymentsCollect
   /v2/payments/disburse/:
     post:
+      x-policy-blocked: true
       x-status: proposed
       summary: POST /v2/payments/disburse/
       parameters:
@@ -1870,6 +1655,7 @@ paths:
       operationId: postV2PaymentsDisburse
   /v2/invoices/issue/:
     post:
+      x-policy-blocked: true
       x-status: policy-blocked
       summary: POST /v2/invoices/issue/
       parameters:
@@ -7077,6 +6863,1142 @@ paths:
       x-implementation: django-14.4b
       x-status: implemented
       summary: Purchases returns cancel create
+  /v2/payments/:
+    get:
+      operationId: v2_payments_list
+      parameters:
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - in: query
+          name: sale
+          schema:
+            type: string
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterPaginatedPaymentDetailList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Payments list
+  /v2/pos/carts/:
+    get:
+      operationId: v2_pos_carts_list
+      parameters:
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterPaginatedHeldList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Pos carts list
+    post:
+      operationId: v2_pos_carts_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterHoldRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: Created
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Pos carts create
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/pos/carts/{id}/cancel/:
+    post:
+      operationId: v2_pos_carts_cancel_create
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterOnShiftRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Pos carts cancel create
+  /v2/pos/carts/{id}/resume/:
+    post:
+      operationId: v2_pos_carts_resume_create
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterOnShiftRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Pos carts resume create
+  /v2/pos/checkout/:
+    post:
+      operationId: v2_pos_checkout_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterCheckoutRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: Created
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Pos checkout create
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/pos/products/:
+    get:
+      operationId: v2_pos_products_list
+      parameters:
+        - in: query
+          name: barcode
+          schema:
+            type: string
+        - in: query
+          name: branch
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: site
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - in: query
+          name: terminal
+          schema:
+            type: string
+            format: uuid
+          required: true
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterPaginatedOfferList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Pos products list
+  /v2/pos/quote/:
+    post:
+      operationId: v2_pos_quote_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterQuoteRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterQuoted'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Pos quote create
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+  /v2/pos/terminals/:
+    get:
+      operationId: v2_pos_terminals_list
+      parameters:
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - in: query
+          name: review
+          schema:
+            type: boolean
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterPaginatedTerminalOptionList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Pos terminals list
+  /v2/refunds/:
+    get:
+      operationId: v2_refunds_list
+      parameters:
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterPaginatedRefundDetailList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Refunds list
+  /v2/returns/:
+    get:
+      operationId: v2_returns_list
+      parameters:
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - in: query
+          name: state
+          schema:
+            type: string
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterPaginatedSaleReturnDetailList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Returns list
+    post:
+      operationId: v2_returns_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterPhysicalReturnRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: Created
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Returns create
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+  /v2/returns/{id}/approve/:
+    post:
+      operationId: v2_returns_approve_create
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDecisionRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Returns approve create
+  /v2/returns/{id}/decline/:
+    post:
+      operationId: v2_returns_decline_create
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDecisionRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Returns decline create
+  /v2/sales/:
+    get:
+      operationId: v2_sales_list
+      parameters:
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - in: query
+          name: sale
+          schema:
+            type: string
+        - in: query
+          name: shift
+          schema:
+            type: string
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterPaginatedSaleDetailList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Sales list
+  /v2/sales/{id}/:
+    get:
+      operationId: v2_sales_retrieve
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterReceipt'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Sales retrieve
+  /v2/shifts/:
+    get:
+      operationId: v2_shifts_list
+      parameters:
+        - in: query
+          name: own
+          schema:
+            type: boolean
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - in: query
+          name: state
+          schema:
+            type: string
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterPaginatedShiftDetailList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Shifts list
+  /v2/shifts/{id}/approve/:
+    post:
+      operationId: v2_shifts_approve_create
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterReasonRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Shifts approve create
+  /v2/shifts/{id}/close/:
+    post:
+      operationId: v2_shifts_close_create
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterClosingRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Shifts close create
+  /v2/shifts/{id}/movements/:
+    get:
+      operationId: v2_shifts_movements_list
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterPaginatedCashEntryList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Shifts movements list
+    post:
+      operationId: v2_shifts_movements_create
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDrawerInputRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Shifts movements create
+  /v2/shifts/adjustments/:
+    get:
+      operationId: v2_shifts_adjustments_list
+      parameters:
+        - name: page
+          required: false
+          in: query
+          description: A page number within the paginated result set.
+          schema:
+            type: integer
+        - name: page_size
+          required: false
+          in: query
+          description: Number of results to return per page.
+          schema:
+            type: integer
+        - in: query
+          name: state
+          schema:
+            type: string
+      tags:
+        - v2
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterPaginatedAdjustmentDetailList'
+          description: OK
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Shifts adjustments list
+  /v2/shifts/adjustments/{id}/approve/:
+    post:
+      operationId: v2_shifts_adjustments_approve_create
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDecisionRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Shifts adjustments approve create
+  /v2/shifts/adjustments/{id}/decline/:
+    post:
+      operationId: v2_shifts_adjustments_decline_create
+      parameters:
+        - in: path
+          name: id
+          schema:
+            type: string
+            format: uuid
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
+        - $ref: '#/components/parameters/Version'
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDecisionRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: ''
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Shifts adjustments decline create
+  /v2/shifts/open/:
+    post:
+      operationId: v2_shifts_open_create
+      tags:
+        - v2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterOpeningRequest'
+        required: true
+      security:
+        - session: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MasterOutcome'
+          description: Created
+        '409':
+          description: Conflicting change or reused command ID
+        '412':
+          description: Stale resource version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceConflict'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+      x-implementation: django-14.5
+      x-status: implemented
+      summary: Shifts open create
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/Idempotency'
 components:
   securitySchemes:
     session:
@@ -7205,6 +8127,1326 @@ components:
         minLength: 1
       description: Current resource entity tag
   schemas:
+    RegisterAdjustmentDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        shift:
+          type: string
+          format: uuid
+        cashier:
+          type: string
+        name:
+          type: string
+        branch:
+          type: string
+          format: uuid
+        terminal:
+          type: string
+          format: uuid
+        site:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        reason:
+          type: string
+        operator:
+          type: string
+          format: uuid
+        state:
+          type: string
+          maxLength: 10
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        delta:
+          type: string
+      required:
+        - branch
+        - cashier
+        - created_at
+        - delta
+        - id
+        - name
+        - operator
+        - reason
+        - shift
+        - site
+        - terminal
+    RegisterBasketLineRequest:
+      type: object
+      properties:
+        product:
+          type: string
+          format: uuid
+        productVersion:
+          type: integer
+          minimum: 1
+        expectedPrice:
+          type: string
+          pattern: ^[0-9]{1,16}$
+          description: INR paise, up to 9007199254740991.
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 24
+        serial:
+          type: string
+          minLength: 1
+          maxLength: 80
+      required:
+        - expectedPrice
+        - product
+        - productVersion
+        - quantity
+    RegisterCashEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        shift:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          maxLength: 12
+        delta:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        reason:
+          type: string
+        payment:
+          type: string
+          format: uuid
+          nullable: true
+        refund:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+        - created_at
+        - delta
+        - id
+        - kind
+        - reason
+        - shift
+    RegisterCheckoutRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        shift:
+          type: string
+          format: uuid
+        cartId:
+          type: string
+          format: uuid
+        cartVersion:
+          type: integer
+          minimum: 1
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterBasketLineRequest'
+        customer:
+          type: string
+          format: uuid
+          nullable: true
+        tenders:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterTenderRequest'
+      required:
+        - cartId
+        - commandId
+        - context
+        - lines
+        - shift
+        - tenders
+    RegisterClosingRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        counted:
+          type: string
+          pattern: ^[0-9]{1,16}$
+          description: INR paise, up to 9007199254740991.
+        notes:
+          type: string
+          maxLength: 240
+      required:
+        - commandId
+        - context
+        - counted
+    RegisterConditionEnum:
+      enum:
+        - sellable
+        - quarantined
+        - damaged
+      type: string
+      description: '* `sellable` - sellable
+
+        * `quarantined` - quarantined
+
+        * `damaged` - damaged'
+    RegisterDecisionRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        shift:
+          type: string
+          format: uuid
+      required:
+        - commandId
+        - context
+        - reason
+        - shift
+    RegisterDirectionEnum:
+      enum:
+        - in
+        - out
+      type: string
+      description: '* `in` - in
+
+        * `out` - out'
+    RegisterDrawerInputKindEnum:
+      enum:
+        - cash
+        - adjustment
+      type: string
+      description: '* `cash` - cash
+
+        * `adjustment` - adjustment'
+    RegisterDrawerInputRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        kind:
+          $ref: '#/components/schemas/RegisterDrawerInputKindEnum'
+        direction:
+          $ref: '#/components/schemas/RegisterDirectionEnum'
+        amount:
+          type: string
+          pattern: ^[0-9]{1,16}$
+          description: INR paise, up to 9007199254740991.
+      required:
+        - amount
+        - commandId
+        - context
+        - direction
+        - kind
+        - reason
+    RegisterHeld:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        state:
+          type: string
+          maxLength: 10
+        customer:
+          type: string
+          format: uuid
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterHeldLine'
+        shift:
+          type: string
+          format: uuid
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+        - id
+        - lines
+        - shift
+        - updated_at
+    RegisterHeldLine:
+      type: object
+      properties:
+        product:
+          type: string
+          format: uuid
+        productVersion:
+          type: integer
+          minimum: 1
+        expectedPrice:
+          type: string
+          pattern: ^[0-9]{1,16}$
+          description: INR paise, up to 9007199254740991.
+        quantity:
+          type: string
+          pattern: ^[0-9]{1,14}(?:\.[0-9]{1,6})?$
+          description: Base-unit decimal string. Zero is only valid for a count or absolute correction. Adjustments
+            may specify a configured alternate unit.
+        unit:
+          type: string
+          maxLength: 24
+        serial:
+          type: string
+          maxLength: 80
+        label:
+          type: string
+        units:
+          type: array
+          items:
+            type: string
+      required:
+        - expectedPrice
+        - label
+        - product
+        - productVersion
+        - quantity
+        - units
+    RegisterHoldRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        shift:
+          type: string
+          format: uuid
+        cartId:
+          type: string
+          format: uuid
+        cartVersion:
+          type: integer
+          minimum: 1
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterBasketLineRequest'
+        customer:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+        - cartId
+        - commandId
+        - context
+        - lines
+        - shift
+    RegisterOffer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        sku:
+          type: string
+        variant:
+          type: string
+        version:
+          type: integer
+        unit:
+          type: string
+        units:
+          type: array
+          items:
+            type: string
+        packSize:
+          type: string
+        weighted:
+          type: boolean
+        serialized:
+          type: boolean
+        available:
+          type: string
+        blocked:
+          type: string
+        price:
+          type: string
+          nullable: true
+      required:
+        - available
+        - blocked
+        - id
+        - name
+        - packSize
+        - price
+        - serialized
+        - sku
+        - unit
+        - units
+        - variant
+        - version
+        - weighted
+    RegisterOnShiftRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        shift:
+          type: string
+          format: uuid
+      required:
+        - commandId
+        - context
+        - shift
+    RegisterOpeningRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        opening:
+          type: string
+          pattern: ^[0-9]{1,16}$
+          description: INR paise, up to 9007199254740991.
+      required:
+        - commandId
+        - context
+        - opening
+    RegisterPaginatedAdjustmentDetailList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterAdjustmentDetail'
+    RegisterPaginatedCashEntryList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterCashEntry'
+    RegisterPaginatedHeldList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterHeld'
+    RegisterPaginatedOfferList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterOffer'
+    RegisterPaginatedPaymentDetailList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterPaymentDetail'
+    RegisterPaginatedRefundDetailList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterRefundDetail'
+    RegisterPaginatedSaleDetailList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterSaleDetail'
+    RegisterPaginatedSaleReturnDetailList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterSaleReturnDetail'
+    RegisterPaginatedShiftDetailList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterShiftDetail'
+    RegisterPaginatedTerminalOptionList:
+      type: object
+      required:
+        - count
+        - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterTerminalOption'
+    RegisterPaymentDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        sale:
+          type: string
+          format: uuid
+        method:
+          type: string
+          maxLength: 4
+        amount:
+          type: string
+        tendered:
+          type: string
+        status:
+          type: string
+          maxLength: 12
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        allocated:
+          type: string
+        document:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          default: ''
+          maxLength: 40
+      required:
+        - allocated
+        - amount
+        - created_at
+        - document
+        - id
+        - method
+        - sale
+        - status
+        - tendered
+    RegisterPhysicalReturnRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        shift:
+          type: string
+          format: uuid
+        sale:
+          type: string
+          format: uuid
+        condition:
+          allOf:
+            - $ref: '#/components/schemas/RegisterConditionEnum'
+          default: quarantined
+      required:
+        - commandId
+        - context
+        - reason
+        - sale
+        - shift
+    RegisterQuoteRequest:
+      type: object
+      properties:
+        shift:
+          type: string
+          format: uuid
+        cartId:
+          type: string
+          format: uuid
+        cartVersion:
+          type: integer
+          minimum: 1
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterBasketLineRequest'
+        customer:
+          type: string
+          format: uuid
+          nullable: true
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+      required:
+        - cartId
+        - context
+        - lines
+        - shift
+    RegisterQuoted:
+      type: object
+      properties:
+        total:
+          type: string
+        gross:
+          type: array
+          items:
+            type: string
+        tax:
+          type: string
+      required:
+        - gross
+        - tax
+        - total
+    RegisterReasonRequest:
+      type: object
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        context:
+          $ref: '#/components/schemas/RegisterTillRequest'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+      required:
+        - commandId
+        - context
+        - reason
+    RegisterReceipt:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        cashier:
+          type: string
+        name:
+          type: string
+        total:
+          type: string
+        site:
+          type: string
+          format: uuid
+        shift:
+          type: string
+          format: uuid
+        document:
+          type: string
+          format: uuid
+        status:
+          type: string
+          maxLength: 12
+        returned:
+          type: string
+          nullable: true
+        snapshot:
+          $ref: '#/components/schemas/RegisterReceiptBody'
+      required:
+        - cashier
+        - created_at
+        - document
+        - id
+        - name
+        - returned
+        - shift
+        - site
+        - snapshot
+        - status
+        - total
+    RegisterReceiptBody:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sale:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        internal:
+          type: boolean
+        number:
+          type: string
+        kind:
+          type: string
+        currency:
+          type: string
+        finalizedAt:
+          type: string
+          format: date-time
+        date:
+          type: string
+          format: date
+        business:
+          type: object
+          additionalProperties: {}
+        branch:
+          type: object
+          additionalProperties: {}
+        layout:
+          type: object
+          additionalProperties: {}
+        party:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        terminal:
+          type: string
+        site:
+          type: string
+        operator:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterReceiptLine'
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterReceiptTender'
+        gross:
+          type: string
+        discount:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+        total:
+          type: string
+      required:
+        - branch
+        - business
+        - currency
+        - date
+        - discount
+        - finalizedAt
+        - gross
+        - id
+        - internal
+        - kind
+        - layout
+        - lines
+        - number
+        - operator
+        - party
+        - payments
+        - reference
+        - sale
+        - site
+        - tax
+        - taxable
+        - terminal
+        - total
+    RegisterReceiptLine:
+      type: object
+      properties:
+        product:
+          type: string
+          format: uuid
+        family:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        name:
+          type: string
+        variant:
+          type: string
+        unit:
+          type: string
+        quantity:
+          type: string
+        rate:
+          type: string
+        entered:
+          type: string
+        enteredUnit:
+          type: string
+        conversion:
+          type: string
+          format: uuid
+          nullable: true
+        classification:
+          type: string
+          nullable: true
+        taxCode:
+          type: string
+          nullable: true
+        nonTaxable:
+          type: boolean
+        taxMode:
+          type: string
+        discount:
+          type: string
+        tax:
+          type: string
+        gross:
+          type: string
+        splits:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegisterReceiptSplit'
+      required:
+        - classification
+        - conversion
+        - discount
+        - entered
+        - enteredUnit
+        - family
+        - gross
+        - name
+        - nonTaxable
+        - product
+        - quantity
+        - rate
+        - sku
+        - splits
+        - tax
+        - taxCode
+        - taxMode
+        - unit
+        - variant
+    RegisterReceiptSplit:
+      type: object
+      properties:
+        batch:
+          type: string
+          nullable: true
+        serial:
+          type: string
+          nullable: true
+        expiry:
+          type: string
+          format: date
+          nullable: true
+        quantity:
+          type: string
+      required:
+        - batch
+        - expiry
+        - quantity
+        - serial
+    RegisterReceiptTender:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        method:
+          type: string
+        amount:
+          type: string
+        tendered:
+          type: string
+        change:
+          type: string
+        status:
+          type: string
+      required:
+        - amount
+        - change
+        - id
+        - method
+        - status
+        - tendered
+    RegisterRefundDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        sale:
+          type: string
+          format: uuid
+        original:
+          type: string
+          format: uuid
+        amount:
+          type: string
+        request:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+        - amount
+        - created_at
+        - id
+        - original
+        - request
+        - sale
+    RegisterSaleDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        cashier:
+          type: string
+        name:
+          type: string
+        total:
+          type: string
+        site:
+          type: string
+          format: uuid
+        shift:
+          type: string
+          format: uuid
+        document:
+          type: string
+          format: uuid
+        status:
+          type: string
+          maxLength: 12
+        returned:
+          type: string
+          nullable: true
+      required:
+        - cashier
+        - created_at
+        - document
+        - id
+        - name
+        - returned
+        - shift
+        - site
+        - status
+        - total
+    RegisterSaleReturnDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        shift:
+          type: string
+          format: uuid
+        cashier:
+          type: string
+        name:
+          type: string
+        branch:
+          type: string
+          format: uuid
+        terminal:
+          type: string
+          format: uuid
+        site:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        reason:
+          type: string
+        operator:
+          type: string
+          format: uuid
+        state:
+          type: string
+          default: pending
+          maxLength: 16
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        sale:
+          type: string
+          format: uuid
+        condition:
+          type: string
+        settlement:
+          type: string
+        total:
+          type: string
+      required:
+        - branch
+        - cashier
+        - condition
+        - created_at
+        - id
+        - name
+        - operator
+        - reason
+        - sale
+        - settlement
+        - shift
+        - site
+        - terminal
+        - total
+    RegisterShiftDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        branch:
+          type: string
+          format: uuid
+        site:
+          type: string
+          format: uuid
+        terminal:
+          type: string
+          format: uuid
+        operator:
+          type: string
+          format: uuid
+        name:
+          type: string
+        cashier:
+          type: string
+        location:
+          type: string
+        state:
+          type: string
+          maxLength: 10
+        opening:
+          type: string
+        expected:
+          type: string
+        counted:
+          type: string
+          nullable: true
+        variance:
+          type: string
+          nullable: true
+          readOnly: true
+        notes:
+          type: string
+          maxLength: 240
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - branch
+        - cashier
+        - counted
+        - created_at
+        - expected
+        - id
+        - location
+        - name
+        - opening
+        - operator
+        - site
+        - terminal
+        - variance
+    RegisterTenderMethod:
+      enum:
+        - Cash
+        - UPI
+        - Card
+      type: string
+      description: '* `Cash` - Cash
+
+        * `UPI` - UPI
+
+        * `Card` - Card'
+    RegisterTenderRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        method:
+          $ref: '#/components/schemas/RegisterTenderMethod'
+        amount:
+          type: string
+          pattern: ^[0-9]{1,16}$
+          description: INR paise, up to 9007199254740991.
+        tendered:
+          type: string
+          pattern: ^[0-9]{1,16}$
+          description: INR paise, up to 9007199254740991.
+        reference:
+          type: string
+          minLength: 1
+          pattern: ^[A-Za-z0-9_-]{6,40}$
+      required:
+        - amount
+        - id
+        - method
+    RegisterTerminalOption:
+      type: object
+      properties:
+        branch:
+          type: string
+          format: uuid
+        site:
+          type: string
+          format: uuid
+        terminal:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        location:
+          type: string
+        registered:
+          type: boolean
+      required:
+        - branch
+        - id
+        - location
+        - name
+        - registered
+        - site
+        - terminal
+    RegisterTillRequest:
+      type: object
+      properties:
+        branch:
+          type: string
+          format: uuid
+        site:
+          type: string
+          format: uuid
+        terminal:
+          type: string
+          format: uuid
+      required:
+        - branch
+        - site
+        - terminal
     StockAdjustmentKindEnum:
       enum:
         - opening
@@ -10920,6 +13162,9 @@ components:
     MasterProductDetail:
       type: object
       properties:
+        nonTaxable:
+          type: boolean
+          description: Explicit local eligibility. Defaults off. Requires price_write and no nonzero GST.
         id:
           type: string
           format: uuid
@@ -11006,6 +13251,7 @@ components:
           minimum: 0
           format: int64
       required:
+        - nonTaxable
         - barcodes
         - brand
         - category
@@ -11029,6 +13275,9 @@ components:
     MasterProductInputRequest:
       type: object
       properties:
+        nonTaxable:
+          type: boolean
+          description: Explicit local eligibility. Defaults off. Requires price_write and no nonzero GST.
         commandId:
           type: string
           format: uuid
@@ -11595,6 +13844,9 @@ components:
     MasterProductInputRequestPatch:
       type: object
       properties:
+        nonTaxable:
+          type: boolean
+          description: Explicit local eligibility. Defaults off. Requires price_write and no nonzero GST.
         commandId:
           type: string
           format: uuid
@@ -11741,6 +13993,12 @@ components:
     FoundationAccessChangeRequest:
       type: object
       properties:
+        terminals:
+          type: array
+          items:
+            type: string
+            format: uuid
+          uniqueItems: true
         roles:
           type: array
           items:
@@ -11920,6 +14178,12 @@ components:
     FoundationNewUserRequest:
       type: object
       properties:
+        terminals:
+          type: array
+          items:
+            type: string
+            format: uuid
+          uniqueItems: true
         email:
           type: string
           format: email
@@ -12323,6 +14587,12 @@ components:
     FoundationUserDetails:
       type: object
       properties:
+        terminals:
+          type: array
+          items:
+            type: string
+            format: uuid
+          uniqueItems: true
         id:
           type: string
           format: uuid
@@ -12355,6 +14625,7 @@ components:
             format: uuid
           readOnly: true
       required:
+      - terminals
       - active
       - branches
       - email

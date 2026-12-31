@@ -23,3 +23,16 @@ class WarehouseAccess(Entity):
             models.UniqueConstraint(fields=["user", "warehouse"], name="assigned_warehouse")
         ]
         verbose_name_plural = "warehouse access"
+
+
+class TerminalAccess(Entity):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    terminal = models.ForeignKey("business.Terminal", on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "terminal"], name="assigned_terminal")
+        ]
+
+    def __str__(self):
+        return f"{self.user_id}/{self.terminal_id}"

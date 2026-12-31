@@ -37,6 +37,7 @@ class AuditView(generics.ListAPIView):
                 Q(command__branch=None) | Q(command__branch__in=branches(user)),
                 Q(command__site__warehouse=None) | Q(command__site__warehouse__in=warehouses(user)),
             )
+            .exclude(command__operation__startswith="pos.")
             .exclude(command__operation__startswith="finance.")
             .exclude(command__operation__startswith="stock.")
             .exclude(command__operation__startswith="purchase.")

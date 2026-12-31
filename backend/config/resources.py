@@ -6,6 +6,7 @@ from apps.billing.views import Documents, Layouts, Series
 from apps.commands.views import AuditView, StatusView
 from apps.customers.views import Customers
 from apps.inventory import views as stock
+from apps.pos import views as register
 from apps.products import views
 from apps.purchases.views import Matches, Orders, Receipts, Returns
 from apps.suppliers.views import Suppliers
@@ -36,6 +37,17 @@ router.register("purchases", Orders, basename="purchase.orders")
 router.register("purchases/receipts", Receipts, basename="purchase.receipts")
 router.register("purchases/returns", Returns, basename="purchase.returns")
 router.register("purchases/matches", Matches, basename="purchase.matches")
+
+router.register("pos/terminals", register.Terminals, basename="pos.terminals")
+router.register("pos/products", register.Products, basename="pos.products")
+router.register("pos/carts", register.Carts, basename="pos.carts")
+router.register("pos", register.RegisterSale, basename="pos.registersale")
+router.register("shifts", register.Shifts, basename="pos.shifts")
+router.register("shifts/adjustments", register.Adjustments, basename="pos.adjustments")
+router.register("sales", register.Sales, basename="pos.sales")
+router.register("payments", register.Payments, basename="pos.payments")
+router.register("returns", register.Returns, basename="pos.returns")
+router.register("refunds", register.Refunds, basename="pos.refunds")
 
 urlpatterns = [
     path("inventory/adjustments/", stock.Adjustments.as_view()),

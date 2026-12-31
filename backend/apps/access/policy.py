@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.models import Permission
 from django.db.models import Q
 from rest_framework.exceptions import PermissionDenied
@@ -47,6 +48,16 @@ def identity(user):
     if "select_location" in grants:
         permissions.extend(["branches", "warehouses"])
     if branches(user).exists():
+        if not settings.PRODUCTION and "pos_use" in grants:
+            assigned = user.terminalaccess_set.filter(
+                terminal__active=True,
+                terminal__terminalsite__enabled=True,
+                terminal__terminalsite__site__in=sites(user),
+            ).exists()
+            if assigned:
+                permissions.append("pos")
+            if "sales_read" in grants and (assigned or "pos_review" in grants):
+                permissions.append("sales")
         if {"manage_access", "view_user", "select_location"} <= grants:
             permissions.append("settings")
         for resource, grant in (

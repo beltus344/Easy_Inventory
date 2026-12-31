@@ -187,6 +187,7 @@ def save_article(obj, data):
         "reorder": "reorder_qty",
         "packSize": "pack_size",
         "tracking": "tracking",
+        "nonTaxable": "non_taxable",
         "weighted": "weighted",
         "expiryTracking": "expiry_tracking",
         "taxMode": "tax_mode",
@@ -194,6 +195,20 @@ def save_article(obj, data):
     for key, field in mapping.items():
         if key in data:
             setattr(sku, field, data[key])
+    if sku.non_taxable:
+        rate = (
+            data["gst"]
+            if "gst" in data
+            else sku.rates.filter(ends=None).values_list("percent", flat=True).first()
+            if obj
+            else None
+        )
+        if rate:
+            raise ValidationError(
+                {
+                    "nonTaxable": "Remove the nonzero GST rate before marking this product non-taxable."
+                }
+            )
     if not obj and "reorder" not in data:
         sku.reorder_qty = sku.min_qty
     if sku.min_qty > sku.reorder_qty or sku.pack_size <= 0:

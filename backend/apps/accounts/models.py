@@ -83,6 +83,18 @@ class User(AbstractBaseUser, PermissionsMixin):
             ("purchase_approve", "Approve independent purchase orders"),
             ("purchase_receive", "Record purchase deliveries"),
             ("finance_audit", "Review financial configuration and draft events"),
+            ("pos_use", "Operate an assigned register"),
+            ("pos_shift", "Open and close own shifts"),
+            ("pos_cart", "Hold and resume own carts"),
+            ("pos_checkout", "Settle eligible retail sales"),
+            ("pos_cash", "Record drawer deposits and withdrawals"),
+            ("pos_adjust", "Request drawer adjustments"),
+            ("pos_review", "Review shifts and drawer adjustments"),
+            ("sales_read", "View scoped sales"),
+            ("payments_read", "View scoped payment allocations"),
+            ("return_request", "Request complete sale returns"),
+            ("return_review", "Approve independent returns"),
+            ("refund_cash", "Authorize full cash refunds"),
             ("terminal_context", "Use authorized terminal context"),
         ]
 

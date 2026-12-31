@@ -1,0 +1,33 @@
+from django.db import migrations
+
+OPERATE = {"terminal_context","pos_use","pos_shift","pos_cart","pos_checkout","pos_cash","pos_adjust","sales_read","payments_read","return_request"}
+REVIEW = OPERATE | {"pos_review","return_review","refund_cash"}
+GRANTS = {"Super Admin":REVIEW,"Business Owner":REVIEW,"Business Admin":REVIEW,"Manager":REVIEW,"Cashier":OPERATE}
+
+def seed(apps, schema_editor):
+    groups = apps.get_model("auth", "Group")
+    permissions = apps.get_model("auth", "Permission")
+    content = apps.get_model("contenttypes", "ContentType").objects.get(
+        app_label="accounts", model="user"
+    )
+    labels = dict(apps.get_model("accounts", "User")._meta.permissions)
+    for role, actions in GRANTS.items():
+        group, _ = groups.objects.get_or_create(name=role)
+        for action in sorted(actions):
+            permission, _ = permissions.objects.get_or_create(
+                content_type=content, codename=action, defaults={"name": labels[action]}
+            )
+            group.permissions.add(permission)
+
+
+def undo(apps, schema_editor):
+    for role, actions in GRANTS.items():
+        group = apps.get_model("auth", "Group").objects.get(name=role)
+        group.permissions.remove(
+            *group.permissions.filter(content_type__app_label="accounts", codename__in=actions)
+        )
+
+
+class Migration(migrations.Migration):
+    dependencies = [("accounts", "0009_alter_user_options")]
+    operations = [migrations.RunPython(seed, undo)]

@@ -151,6 +151,7 @@ class Products(Editable):
         if (
             set(values) & set(dto.PRICE_KEYS.values())
             or "gst" in values
+            or "nonTaxable" in values
             or "taxMode" in values
             or "taxClass" in values
         ):

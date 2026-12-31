@@ -445,6 +445,14 @@ def test_entire_published_contract():
     }
     assert len(additions) == 8 and not additions & published
     published |= additions
+    register = {
+        ("/api" + path, method)
+        for path, ops in doc["paths"].items()
+        for method, op in ops.items()
+        if op.get("x-implementation") == "django-14.5"
+    }
+    assert len(register) == 25 and not register & published
+    published |= register
     validate_schema(doc)
     assert published == {(path, method) for path, ops in schema["paths"].items() for method in ops}
     for path, method in published:
@@ -456,7 +464,8 @@ def test_entire_published_contract():
             "django-14.3",
             "django-14.4",
             "django-14.4b",
+            "django-14.5",
         }:
             assert {"$ref": "#/components/parameters/Csrf"} in stated["parameters"]
-            if not path.endswith("/import-preview/"):
+            if not path.endswith(("/import-preview/", "/pos/quote/")):
                 assert {"$ref": "#/components/parameters/Idempotency"} in stated["parameters"]

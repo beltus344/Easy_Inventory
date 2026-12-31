@@ -12,8 +12,10 @@ from apps.accounts.models import User
 from apps.accounts.serializers import check_password_policy
 from apps.accounts.views import revoke
 from apps.audit.models import record
+from apps.business.models import Terminal
+from apps.pos.models import Shift
 
-from .models import BranchAccess, WarehouseAccess
+from .models import BranchAccess, TerminalAccess, WarehouseAccess
 from .policy import actions, branches, delegable, require, warehouses
 from .serializers import AccessChange, NewUser, PermissionInfo, RoleInfo, UserDetails
 
@@ -49,8 +51,37 @@ def assign(request, actor, user, values):
     ):
         raise PermissionDenied()
     user.groups.set(groups)
-    if not actions(user).issubset(actions(actor) | {"self_service"}):
+    # Check proposed role grants even when reactivating a disabled operator.
+    proposed = set(
+        Permission.objects.filter(
+            group__in=groups, content_type__app_label="accounts", content_type__model="user"
+        ).values_list("codename", flat=True)
+    )
+    if not proposed.issubset(actions(actor) | {"self_service"}):
         raise PermissionDenied()
+    terminals = values.get(
+        "terminals", list(user.terminalaccess_set.values_list("terminal_id", flat=True))
+    )
+    if terminals and (
+        "pos_use" not in proposed
+        or Terminal.objects.filter(pk__in=terminals, branch_id__in=granted, active=True).count()
+        != len(terminals)
+    ):
+        raise PermissionDenied()
+    if Shift.objects.filter(operator=user, closed_at=None).exists() and values.get("active", True):
+        if (
+            Shift.objects.filter(operator=user, closed_at=None)
+            .exclude(terminal_id__in=terminals, branch_id__in=granted)
+            .exists()
+            or Shift.objects.filter(operator=user, closed_at=None, site__warehouse__isnull=False)
+            .exclude(site__warehouse__in=scoped)
+            .exists()
+        ):
+            raise serializers.ValidationError("Close the active shift before moving this operator.")
+    TerminalAccess.objects.filter(user=user).exclude(terminal_id__in=terminals).delete()
+    TerminalAccess.objects.bulk_create(
+        [TerminalAccess(user=user, terminal_id=t) for t in terminals], ignore_conflicts=True
+    )
     WarehouseAccess.objects.filter(user=user).delete()
     BranchAccess.objects.filter(user=user).delete()
     BranchAccess.objects.bulk_create([BranchAccess(user=user, branch_id=b) for b in granted])
@@ -76,7 +107,9 @@ class Users(generics.ListAPIView):
         require(self.request.user, "view_user")
         return (
             manageable(self.request.user)
-            .prefetch_related("groups", "branchaccess_set", "warehouseaccess_set")
+            .prefetch_related(
+                "groups", "branchaccess_set", "warehouseaccess_set", "terminalaccess_set"
+            )
             .order_by("email")
         )
 
