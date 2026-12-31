@@ -61,6 +61,12 @@ assert PurchaseOrder.objects.get().lines.get(code="BROWN").unit_paise==705
 assert PurchaseReturn.objects.get().state=="returned"
 assert InvoiceMatch.objects.get().matched
 assert Receipt.objects.count()==2
+from apps.sales.models import Sale,SaleReturn
+from apps.pos.models import Shift
+from apps.payments.models import Refund
+assert Sale.objects.get().document.snapshot.body["total"]=="2750"
+assert SaleReturn.objects.get().state=="refunded" and Refund.objects.get().amount==2750
+assert Shift.objects.get().state=="closed" and Shift.objects.get().expected==10000
 """,
         ],
         cwd=frontend.parent / "backend",

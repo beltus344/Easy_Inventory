@@ -103,12 +103,18 @@ try {
   for (const path of [
     'users',
     'roles',
+    'pos/terminals',
+    'sales',
+    'shifts',
+    'payments',
+    'refunds',
+    'returns',
     'inventory/reconciliation',
     'purchases/returns',
     'purchases/matches',
   ])
     assert.equal((await page.request.get('/api/v2/' + path + '/')).status(), 403)
-  for (const path of ['billing', 'accounting', 'inventory', 'purchases', 'settings']) {
+  for (const path of ['billing', 'accounting', 'inventory', 'purchases', 'settings', 'pos', 'sales']) {
     await page.goto('/' + path)
     await page.waitForURL('**/unauthorized')
   }
@@ -220,6 +226,8 @@ async function checkDirectories(page) {
   await action('BROWN', 'Add variant')
   await fill('Variant / size', 'Small')
   await fill('SKU', 'SMALL')
+  await fill('Barcode', '00073')
+  await dialog.getByRole('checkbox', { name: /Non-taxable/ }).check()
   await fill('Selling price', '27.50')
   await save()
   await expect(row('SMALL')).toContainText('27.50')
@@ -364,6 +372,7 @@ async function checkStock(page) {
   await expect(check(/North depot/)).toHaveCount(0)
   await check(/North shop/).check()
   await check(/North depot/).check()
+  await check('Till 7').check()
   const saveAccess = account.getByRole('button', { name: 'Save access' })
   const [manager] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/users/') && r.request().method() === 'POST'),
@@ -524,7 +533,6 @@ async function checkStock(page) {
   await save(reviewer)
   await click('Refresh')
   await expect(row(page, 'RT-1')).toContainText('returned')
-  await reviewer.close()
   await page.getByRole('link', { name: 'Billing', exact: true }).click()
   await click('Add document draft')
   await fill('Reference', 'SUP-1')
@@ -544,4 +552,72 @@ async function checkStock(page) {
   await save()
   await click('Matches')
   await expect(row(page, 'SUP-1')).toContainText('matched')
+  await checkRegister(reviewer, page)
+  await reviewer.close()
+}
+
+async function checkRegister(cashier, owner) {
+  const click = (name, p = cashier) => p.getByRole('button', { name, exact: true }).click()
+  const go = (p, name) => p.getByRole('link', { name, exact: true }).click()
+  const dialog = cashier.getByRole('dialog')
+  await go(cashier, 'Point of sale')
+  await cashier.getByLabel('Opening cash').fill('100')
+  await click('Open shift')
+  await cashier.getByRole('button', { name: /SMALL/ }).waitFor()
+  await cashier.keyboard.press('F2')
+  await cashier.keyboard.type('00073')
+  await cashier.keyboard.press('Enter')
+  await click('Hold cart')
+  await click('Held carts (1)')
+  await click('Resume')
+  await expect(cashier.getByRole('button', { name: 'Checkout', exact: true })).toBeEnabled()
+  await cashier.keyboard.press('F4')
+  await dialog.getByLabel('Cash received').fill('30')
+  await expect(dialog).toContainText('Change ₹2.50')
+  let recovered = false
+  cashier.on('response', (res) => {
+    if (res.url().includes('/commands/') && res.ok()) recovered = true
+  })
+  await cashier.route(
+    '**/api/v2/pos/checkout/',
+    async (route) => {
+      const saved = await route.fetch()
+      assert.equal(saved.status(), 201)
+      await route.abort('failed')
+    },
+    { times: 1 },
+  )
+  await click('Record sale')
+  await expect(dialog).toContainText('No GST invoice')
+  assert(recovered)
+  for (const format of ['A4', 'A5', '58mm', '80mm']) {
+    await dialog.getByLabel('Paper').selectOption(format)
+    await expect(dialog.locator('article')).toContainText('SMALL')
+  }
+  await cashier.keyboard.press('Escape')
+  await go(cashier, 'Sales')
+  await click('Receipt')
+  await expect(dialog).toContainText('Change ₹2.50')
+  await cashier.keyboard.press('Escape')
+  await click('Return sale')
+  await dialog.getByLabel('Condition').selectOption('sellable')
+  await dialog.getByLabel('Reason').fill('Intact unopened item')
+  await click('Confirm')
+  await expect(dialog).toHaveCount(0)
+  await go(owner, 'Sales')
+  await click('Returns', owner)
+  await click('Approve', owner)
+  await owner.getByRole('dialog').getByLabel('Reason').fill('Inspected at counter')
+  await click('Confirm', owner)
+  await expect(owner.getByText(/sellable · refunded/)).toBeVisible()
+  await go(cashier, 'Point of sale')
+  await expect(cashier.getByText(/Expected ₹100.00/)).toBeVisible()
+  await click('Close shift')
+  await dialog.getByLabel('Counted cash').fill('100')
+  await click('Submit count')
+  await expect(cashier.getByRole('button', { name: 'Open shift' })).toBeVisible()
+  assert.deepEqual(
+    await cashier.evaluate(async () => (await indexedDB.databases()).map((db) => db.name)),
+    [],
+  )
 }
