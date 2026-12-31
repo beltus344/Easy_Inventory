@@ -1,5 +1,18 @@
 # Offline synchronization contract
 
+## Connected checkout recovery
+
+Phase 14.5B uses the session and the original operator's active branch, site, terminal and shift. All three writes use matching `commandId` and `Idempotency-Key` values, CSRF and a separate UUID per operation. See the [contract](API_SPECIFICATION.yaml).
+
+1. Send the full checkout input with `payloadVersion: 1` to `POST /api/v2/pos/prepare/`. The server records the cart UUID and a command with a canonical input hash. It returns the checkout UUID as `resourceId`. Preparation moves no cash or stock.
+2. Use that checkout UUID for `POST /api/v2/pos/checkout/` with identical input and original tender UUIDs. The sale ID equals the cart ID. Repeat the exact command only. A mismatched payload conflicts. Legacy unversioned checkouts still work and saved sales now require acknowledgment.
+3. After interruption use `GET /api/v2/shifts/?own=true&state=active` and `GET /api/v2/commands/{checkoutId}/`. Match the command ID, operation, saved status and cart against the receipt ID. A stored conflict is final. Sign back in as the original operator if necessary. A missing response or a network error gives no permission to take payment again.
+4. Call `POST /api/v2/pos/resolve/` with shift, context, checkoutId, cartId and outcome. A matching success is acknowledged automatically. On reload the operator reviews the outcome. Only an explicit cancellation after a missing result submits `absent`. The same operator and drawer locks serialize cancellation with checkout. If checkout won, refresh and review the result. If cancellation won, delayed submission cannot post. An unresolved attempt prevents close. A cashier must separately check any external manual payment.
+
+Connected checkout requires a network. It stores no tender payload in browser storage and never imports the mock queue. Existing mock records use the original unversioned v1 envelope and Dexie schema version 2. A future disconnected contract still needs an explicit origin, payload version and supported migration rules, durable ownership across installation changes, conflict resolution and operator review. A database schema version alone cannot identify a payload format.
+
+See the [field and identity map](../architecture/OFFLINE_SYNC_DESIGN.md#phase-145b-compatibility-map) for the exact differences between connected commands and historical records.
+
 ## Existing compatibility path
 
 1. [Local checkout](../../frontend/src/offline/repositories/sales.ts) projects reservations over the last workspace and checks availability. A single Dexie transaction covers stock, sequence, sale, payments, queue and matching cart. Preserve the UUID, local reference, terminal, operator, installation, branch, warehouse, shift, lines and issue snapshot. Keep held carts separate.

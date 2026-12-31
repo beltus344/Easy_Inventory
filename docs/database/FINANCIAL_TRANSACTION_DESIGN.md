@@ -10,6 +10,31 @@ Example in paise for the approved local path. At 400 per kg, 1,500 g converts to
 
 See [operational rules](../backend-handoff/TRANSACTION_RULES.md#connected-register). The posting scenarios below remain proposals.
 
+## Phase 14.5B refund evidence and approval gates
+
+|Stage|Evidence in local connected mode|
+|---|---|
+|Request|The original site, receipt lines, quantities, batch or serial splits and requested condition identify the goods. Pending quantities and original tender amounts are reserved. No stock or money moves.|
+|Independent decision|Decline releases both reservations. Approval restores the exact goods to the approved condition. The original receipt stays frozen. Expired goods cannot enter sellable stock.|
+|Authorization|The decision records the reviewer and reason. A full cash-only refund also requires the cash refund grant. An approved electronic obligation records an amount owed. It gives no authority to send funds.|
+|Execution and settlement|A full cash-only refund records one refund against the original payment and one negative drawer movement atomically with approval. Electronic and mixed returns have no execution path. Handover assigns responsibility only.|
+|Verification|The original manual UPI or card remains unverified. No electronic payout, manual confirmation, failure event or external verification is recorded. These need an approved evidence source, unique execution reference, duplicate handling, failure review and settlement permissions.|
+
+The payment view shows original allocated amount less active reservations and completed refunds. The remaining amount is a cap, never an instruction to pay. Only full returns can be submitted. An accepted handover leaves the original non-cash reservation outstanding.
+
+### Partial allocation options for approval
+
+For a synthetic sale of 1,000 paise with 400 cash and 600 UPI, consider a 333 paise return. These examples have no posting effect.
+
+|Option|Consequence|
+|---|---|
+|Proportional by original tender|The raw shares would be 133.2 cash and 199.8 UPI. Requires a whole-paise residual rule, tie breaking, cumulative rounding and a final-return check.|
+|Cash first|Would reserve 333 cash. This concentrates the payout on the drawer and requires an approved rule for insufficient physical cash.|
+|Electronic first|Would reserve 333 UPI. This leaves an external settlement obligation and delays completion until evidence arrives.|
+|Explicit reviewed choice|An authorized reviewer selects amounts within remaining original tender caps. Requires segregation of duties, reasons and controls against changing refund method.|
+
+No option is selected. Approval must also address item discount and tax allocation, lot and serial selection, partial release of reservations, mixed-tender closure, external evidence and dispute handling. GST, statutory numbers, discounts, price overrides, credit and collections, costing and valuation, journals and supplier payables remain outside this local checkout.
+
 ## Phase 14.3 draft boundaries
 
 The [connected API](../../backend/README.md#accounting-and-billing) implements configuration and drafts. All authoritative calculations and downstream postings described below still require approval.

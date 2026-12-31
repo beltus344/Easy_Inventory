@@ -161,19 +161,19 @@ Use the same session, CSRF, UUID replay and conflict rules as [catalog writes](#
 
 ## Local connected register
 
-Phase 14.5 adds 25 operations for a total of 146 across 110 Django paths. Use the [API specification](../docs/backend-handoff/API_SPECIFICATION.yaml) with the same session, CSRF and command rules. The register is disabled with production settings.
+Phase 14.5B adds three operations for a total of 149 across 113 Django paths. Use the [API specification](../docs/backend-handoff/API_SPECIFICATION.yaml) with the same session, CSRF and command rules. The register is disabled with production settings.
 
 1. Under **Settings** assign an operator a branch, a terminal and any needed warehouse. The Cashier role permits operating an assigned terminal. Manager, Business Admin, Business Owner and Super Admin can also review other operators within their location access. A reviewer needs no till assignment for review. An administrator cannot self-assign a till in this interface. An account without an assignment cannot open the register. Disabling an operator preserves their drawer. Restore their access to resume work.
 2. Configure a positive Retail price and use the restricted non-taxable flag. Zero GST by itself grants no eligibility. An installation with a GST registration cannot check out. Use INR, an active fiscal year and eligible stock. Selecting a customer records their identity. Pricing remains retail without customer discounts. Choose a location on **Point of sale**, enter opening cash and scan a complete code or select a product. F2 focuses search and F4 opens payment. Use configured units and one line per serialized unit.
-3. Use **Hold cart** to persist work online before leaving the page. An unsaved cart is in memory. Resume revalidates prices and stock. Cancel a stale held cart and rebuild it. The server never reserves stock on hold. A lost response triggers a command lookup. Check history and retry unchanged in the same screen if the outcome is unknown. Do not repeat an uncertain payment under a new ID.
+3. Use **Hold cart** to persist work online before leaving the page. An unsaved cart is in memory. Resume revalidates prices and stock. Cancel a stale held cart and rebuild it. The server never reserves stock on hold. If checkout is interrupted, reopen the register as the original operator. Follow [checkout recovery](../docs/backend-handoff/OFFLINE_SYNC_PROTOCOL.md#connected-checkout-recovery). Verify a saved receipt, acknowledge a conflict or explicitly cancel an unreceived command. Never repeat an uncertain payment under a new ID.
 4. Enter exact allocations and actual cash tender. Use a unique reference across both electronic methods. Enter 6–40 letters, digits, underscores or hyphens with at most 12 digits. Never enter card details, account numbers or credentials in any field. Use **Sales** to retrieve an internal receipt, inspect payments, request full returns, review requests and inspect shifts. Browser print supports A4, A5, 58 mm and 80 mm layout selection. Physical printer compatibility remains unverified.
-5. Resolve saved carts, cash adjustments and returns before closing. A variance keeps the till and operator occupied until a different authorized reviewer accepts it. **Approving a physical return on an electronic or split sale leaves settlement unresolved and blocks closure.** There is no approved way to settle it in this phase. Use isolated test fixtures to exercise that path.
+5. Resolve saved carts, cash adjustments and returns before closing. A variance keeps the till and operator occupied until a different authorized reviewer accepts it. A reviewed full cash-only return refunds the original retained amount from the open return drawer. Electronic and split returns remain unpaid. For a single fully allocated UPI or card payment, an authorized reviewer other than the requesting cashier can choose **Accept handover** in **Sales → Outstanding** and record a reason. The obligation stays there after reconciliation. Split payments and ambiguous cases still block closing. No gateway or manual electronic settlement is enabled.
 
 See [transaction rules](../docs/backend-handoff/TRANSACTION_RULES.md#connected-register) for API behavior and policy limits.
 
 ## Schema and limits
 
-The migrated database has 73 tables including Django infrastructure and 63 applied migrations. Phase 14.5 adds 12 tables and 11 migrations. Phase 14.4 added ten tables and nine migrations. Phase 14.4B added four tables and three migrations. Reference data includes five unit codes and four price lists. Migration does not complete installation.
+The migrated database has 75 tables including Django infrastructure and 66 applied migrations. Phase 14.5B adds two tables and three migrations. Existing full returns acquire their original base quantities and obligations from immutable allocations. Historical checkouts require no retroactive action. Phase 14.5 adds 12 tables and 11 migrations. Phase 14.4 added ten tables and nine migrations. Phase 14.4B added four tables and three migrations. Reference data includes five unit codes and four price lists. Migration does not complete installation.
 
 |Owner|Tables|
 |---|---|
@@ -188,16 +188,16 @@ The migrated database has 73 tables including Django infrastructure and 63 appli
 |Document configuration|`business_documentpolicy`, `business_numberseries`|
 |Billing|`billing_document`, `billing_documentline`, `billing_snapshot`|
 |Inventory|`inventory_lot`, `inventory_serial`, `inventory_balance`, `inventory_movement`, `inventory_stockcount`, `inventory_transfer`, `inventory_transferdiscrepancy`|
-|POS|`pos_shift`, `pos_cart`, `pos_adjustment`|
+|POS|`pos_shift`, `pos_cart`, `pos_adjustment`, `pos_checkoutattempt`|
 |Sales|`sales_sale`, `sales_allocation`, `sales_salereturn`, `sales_returnitem`|
-|Payments|`payments_payment`, `payments_allocation`, `payments_cashmovement`, `payments_refund`|
+|Payments|`payments_payment`, `payments_allocation`, `payments_cashmovement`, `payments_refund`, `payments_refundobligation`|
 |Purchases|`purchases_purchaseorder`, `purchases_orderline`, `purchases_receipt`, `purchases_receiptline`, `purchases_purchasereturn`, `purchases_returnline`, `purchases_invoicematch`|
 
 A year ends at the exclusive anniversary boundary. GSTIN format and receipt preferences are identity and configuration only. Statutory processing, financial posting and offline synchronization are outside this phase. The application records request IDs, actor and affected entity IDs. Failed login identifiers are keyed digests. Audit records are append-oriented. Privileged database writes and bulk ORM operations can bypass application protections.
 
 ## Verification
 
-Run inside `backend/` with the virtual environment active. Pytest uses real PostgreSQL and a pre-provisioned test database. Transaction tests flush **test data only**. Keep the test database disposable and never point it at a business installation. The connected test starts temporary loopback servers and a fresh Chrome profile. It requires the [frontend toolchain](../README.md#run-in-a-browser-with-sample-data), installed frontend dependencies and Chrome. Run the separate mock Playwright suite afterwards to avoid concurrent browser load. Migration tests use rollback-only schemas in the test database for fresh creation, upgrades through Phase 14.4B to 14.5 and reversal. Never reverse a populated catalog to test a migration.
+Run inside `backend/` with the virtual environment active. Pytest uses real PostgreSQL and a pre-provisioned test database. Transaction tests flush **test data only**. Keep the test database disposable and never point it at a business installation. The connected test starts temporary loopback servers and a fresh Chrome profile. It requires the [frontend toolchain](../README.md#run-in-a-browser-with-sample-data), installed frontend dependencies and Chrome. Run the separate mock Playwright suite afterwards to avoid concurrent browser load. Migration tests use rollback-only schemas in the test database for fresh creation, upgrades through Phase 14.5 to 14.5B and reversal. Never reverse a populated catalog to test a migration.
 
 ```sh
 python manage.py check
