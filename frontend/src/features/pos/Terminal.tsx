@@ -1,4 +1,4 @@
-import { scanProduct, sellingSite } from './scanner'
+import { registerShortcuts, scanProduct, sellingSite } from './scanner'
 import { openShift } from '../payments/cash'
 import { Basket } from './Basket'
 import { env } from '@/config'
@@ -135,32 +135,17 @@ function Register({ site, invoice, exit }: Props & { site: string }) {
     show('pay')
   }
   useEffect(() => {
-    function shortcut(e: KeyboardEvent) {
-      if (panel || receipt || document.querySelector('[role=dialog]')) return
-      if (e.key === 'Escape') {
+    if (panel || receipt) return
+    return registerShortcuts(
+      input,
+      () => {
         search('')
         announce('')
-        input.current?.focus()
-      }
-      if (e.key === 'F2') {
-        e.preventDefault()
-        input.current?.focus()
-      }
-      if (e.key === 'F4') {
-        e.preventDefault()
+      },
+      () => {
         if (cart.items.length) show(!invoice && !shift ? 'shift' : 'pay')
-      }
-      if (
-        e.key.length === 1 &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey &&
-        !['INPUT', 'SELECT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)
-      )
-        input.current?.focus()
-    }
-    window.addEventListener('keydown', shortcut)
-    return () => window.removeEventListener('keydown', shortcut)
+      },
+    )
   }, [panel, receipt, cart.items.length, invoice, shift])
   let totals: ReturnType<typeof calculate> | undefined,
     problem = ''

@@ -101,6 +101,8 @@ export default function Connected({ children }: { children: ReactNode }) {
           </Link>
           {(
             [
+              'pos',
+              'sales',
               'products',
               'categories',
               'inventory',
@@ -115,7 +117,7 @@ export default function Connected({ children }: { children: ReactNode }) {
             .filter((key) => can(user, key))
             .map((key) => (
               <Link key={key} className="link" to={'/' + key}>
-                {key[0].toUpperCase() + key.slice(1)}
+                {key === 'pos' ? 'Point of sale' : key[0].toUpperCase() + key.slice(1)}
               </Link>
             ))}
           <Link className="link" to="/profile">
@@ -135,8 +137,7 @@ export default function Connected({ children }: { children: ReactNode }) {
           </p>
           {can(user, 'branches') && <Locations />}
           <p role="status">
-            Connected to Easy Inventory. Sales, document issuance and financial posting are pending
-            integration.
+            Connected to Easy Inventory. Statutory issuance and financial posting are disabled.
           </p>
         </section>
       )}

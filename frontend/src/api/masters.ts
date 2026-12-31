@@ -91,6 +91,27 @@ export function useCommand() {
       pending.current.delete(fingerprint)
       return result
     } catch (error) {
+      if (
+        isAxiosError(error) &&
+        (!error.response || error.response.status >= 500) &&
+        /^(pos|shifts|returns)\//.test(path)
+      ) {
+        const status = await foundation.get('commands/' + commandId + '/').catch(() => null)
+        if (status?.data?.id === commandId && status.data.state === 'saved') {
+          const result = outcome.parse(status.data.result)
+          if (result.commandId === commandId) {
+            pending.current.delete(fingerprint)
+            return result
+          }
+        }
+        if (status?.data?.id === commandId && status.data.state === 'conflict') {
+          pending.current.delete(fingerprint)
+          throw Error(status.data.result?.detail || 'Transaction conflicted. Refresh the register.')
+        }
+        throw Error(
+          'Result unconfirmed. Check register history before changing the transaction. Retry unchanged to reuse its identifier.',
+        )
+      }
       if (isAxiosError(error) && error.response && error.response.status < 500)
         pending.current.delete(fingerprint)
       throw error

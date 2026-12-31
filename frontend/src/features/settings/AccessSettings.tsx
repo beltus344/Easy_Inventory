@@ -20,26 +20,39 @@ const account = z.object({
   roles: z.array(z.string()),
   branches: z.array(z.uuid()),
   warehouses: z.array(z.uuid()),
+  terminals: z.array(z.uuid()),
   active: z.boolean(),
 })
 type Account = z.infer<typeof account>
-async function directory<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal) {
+async function directory<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal, review?: boolean) {
   const items: T[] = []
   for (let page = 1; ; page++) {
-    const { data } = await foundation.get(path + '/', { params: { page, page_size: 100 }, signal })
+    const { data } = await foundation.get(path + '/', {
+      params: { page, page_size: 100, review },
+      signal,
+    })
     const result = z.object({ results: z.array(schema), next: z.string().nullable() }).parse(data)
     items.push(...result.results)
     if (!result.next) return items
   }
 }
-async function access(signal: AbortSignal) {
-  const [users, roles, branches, warehouses] = await Promise.all([
+async function access(signal: AbortSignal, registers: boolean) {
+  const [users, roles, branches, warehouses, pairs] = await Promise.all([
     directory('users', account, signal),
     directory('roles', z.object({ name: z.string() }), signal),
     directory('branches', location, signal),
     directory('warehouses', location.extend({ branch: z.uuid() }), signal),
+    registers
+      ? directory(
+          'pos/terminals',
+          z.object({ terminal: z.uuid(), name: z.string(), branch: z.uuid() }),
+          signal,
+          true,
+        )
+      : [],
   ])
-  return { users, roles, branches, warehouses }
+  const terminals = [...new Map(pairs.map((t) => [t.terminal, t])).values()]
+  return { users, roles, branches, warehouses, terminals, registers }
 }
 type Directory = Awaited<ReturnType<typeof access>>
 const label = (place: z.infer<typeof location>) => place.name + ' · ' + place.code
@@ -49,7 +62,7 @@ export default function AccessSettings() {
   const [editing, edit] = useState<Account | null>()
   const result = useQuery({
     queryKey: ['access', user.id],
-    queryFn: ({ signal }) => access(signal),
+    queryFn: ({ signal }) => access(signal, user.permissions?.includes('sales') ?? false),
     retry: false,
     staleTime: 0,
   })
@@ -134,6 +147,12 @@ function AccessDialog({
   const user = useUser()
   const [roles, setRoles] = useState(target?.roles ?? [])
   const [branches, setBranches] = useState(target?.branches ?? [])
+  const [terminals, setTerminals] = useState(target?.terminals ?? [])
+  const options = data.terminals.filter(
+    (t) =>
+      branches.includes(t.branch) &&
+      roles.some((r) => ['Business Admin', 'Manager', 'Cashier'].includes(r)),
+  )
   const [warehouses, setWarehouses] = useState(target?.warehouses ?? [])
   const [error, fail] = useState('')
   const [busy, setBusy] = useState(false)
@@ -147,7 +166,14 @@ function AccessDialog({
     setBusy(true)
     fail('')
     const form = new FormData(e.currentTarget)
-    const grants = { roles, branches, warehouses }
+    const grants = {
+      roles,
+      branches,
+      warehouses,
+      ...(data.registers
+        ? { terminals: terminals.filter((id) => options.some((t) => t.terminal === id)) }
+        : {}),
+    }
     try {
       if (target)
         await foundation.patch('users/' + target.id + '/access/', {
@@ -266,6 +292,25 @@ function AccessDialog({
             <p>No warehouses for the selected branches.</p>
           )}
         </fieldset>
+        {data.registers && (
+          <fieldset>
+            <legend>POS terminals</legend>
+            {options.length ? (
+              options.map((t) => (
+                <label className="row" key={t.terminal}>
+                  <input
+                    type="checkbox"
+                    checked={terminals.includes(t.terminal)}
+                    onChange={() => setTerminals(toggle(terminals, t.terminal))}
+                  />
+                  {t.name}
+                </label>
+              ))
+            ) : (
+              <p>Select an eligible role and branch to assign a till.</p>
+            )}
+          </fieldset>
+        )}
         {error && <p role="alert">{error}</p>}
         <Button disabled={busy || !roles.length || !branches.length}>
           {busy ? 'Saving…' : 'Save access'}

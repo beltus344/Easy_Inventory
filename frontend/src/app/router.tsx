@@ -20,6 +20,8 @@ const Branches = lazy(() => import('@/features/branches/Branches'))
 const Inventory = lazy(() => import('@/features/inventory/Inventory'))
 const Purchases = lazy(() => import('@/features/purchases/Purchases'))
 const Partners = lazy(() => import('@/features/customers/Partners'))
+const Register = lazy(() => import('@/features/pos/Register'))
+const Sales = lazy(() => import('@/features/pos/Sales'))
 const Terminal = lazy(() => import('@/features/pos/Terminal'))
 const Billing = lazy(() => import('@/features/billing/Billing'))
 const Accounting = lazy(() => import('@/features/accounting/Accounting'))
@@ -93,10 +95,14 @@ export default function Router() {
                 <Guard page={page}>
                   {!mock ? (
                     <Connected>
-                      {page === 'products' ||
-                      page === 'categories' ||
-                      page === 'customers' ||
-                      page === 'suppliers' ? (
+                      {page === 'pos' ? (
+                        <Register />
+                      ) : page === 'sales' ? (
+                        <Sales />
+                      ) : page === 'products' ||
+                        page === 'categories' ||
+                        page === 'customers' ||
+                        page === 'suppliers' ? (
                         <MasterData key={page} page={page} />
                       ) : page === 'inventory' || page === 'purchases' ? (
                         <Stockroom key={page} buying={page === 'purchases'} />

@@ -91,6 +91,7 @@ export function masterFields(
         ...(prices
           ? [
               ...pricing,
+              field('nonTaxable', 'Non-taxable for local checkout', 'checkbox', true),
               pick(
                 'taxClass',
                 'HSN/SAC',
@@ -120,7 +121,8 @@ export function payload(name: DirectoryName, row: Row, fields: Field[], parent?:
       data[k] = '0'
       continue
     }
-    if (k === 'weighted' || k === 'expiryTracking') data[k] = v === 'Yes'
+    if (k === 'nonTaxable') data[k] = v === 'true'
+    else if (k === 'weighted' || k === 'expiryTracking') data[k] = v === 'Yes'
     else if (
       [
         'parent',

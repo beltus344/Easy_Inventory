@@ -9,7 +9,7 @@ import { type Row, record } from '@/types/domain'
 export type Field = {
   key: string
   label: string
-  type?: 'money' | 'email' | 'date' | 'time' | 'number' | 'image' | 'tel' | 'url' | 'gstin'
+  type?: 'checkbox' | 'money' | 'email' | 'date' | 'time' | 'number' | 'image' | 'tel' | 'url' | 'gstin'
   options?: string[] | Row[]
   requiredWhen?: { key: string; value: string }
   emptyLabel?: string
@@ -91,7 +91,13 @@ export function Editor({ title, fields, initial, onClose, submit, embedded }: Pr
           <label key={f.key}>
             {f.label}
             {f.optional ? ' (optional)' : ''}
-            {f.options ? (
+            {f.type === 'checkbox' ? (
+              <input
+                type="checkbox"
+                checked={watch(f.key) === 'true'}
+                onChange={(event) => setValue(f.key, String(event.target.checked))}
+              />
+            ) : f.options ? (
               <select
                 required={!f.optional}
                 {...register(f.key, {
